@@ -775,6 +775,15 @@ float pressPulse   = 0.0f;
 struct WeatherData { bool valid; int temp, humidity, wind, code; bool isDay; uint32_t updatedAt; };
 struct StockData   { bool valid; float price, open, high, low, prevClose; uint32_t updatedAt; };
 struct GithubData  { bool valid; int followers, repos;            uint32_t updatedAt; };
+#include "github.h"
+
+struct GithubSummary {
+  bool valid, error;
+  int success, failure, queued, running, pulls;
+  int cancelled, timedOut, startupFailure;
+  uint8_t failedRepos;        // repositories skipped as unavailable on the last pass
+  uint32_t updatedAt;
+};
 struct CoinData {
   bool     valid, notFound;
   double   price;                 // a float keeps ~7 digits; BTC's cents need more
@@ -785,7 +794,7 @@ struct CoinData {
 };
 // One quote per stock slot (indexed like settings.stocks), so tapping back to
 // a stock shows its last value at once.
-struct NetData     { WeatherData weather; StockData stocks[SETTINGS_STOCK_MAX]; GithubData github; CoinData coins[SETTINGS_COIN_MAX]; };
+struct NetData     { WeatherData weather; StockData stocks[SETTINGS_STOCK_MAX]; GithubData github; GithubSummary githubSummary; CoinData coins[SETTINGS_COIN_MAX]; };
 
 NetData           netShared = {};
 NetData           netView   = {};
@@ -797,6 +806,8 @@ uint8_t          stockActive[SETTINGS_STOCK_MAX];
 uint8_t          stockActiveCount = 0;
 volatile uint8_t stockSub         = 0;   // position in stockActive; read by netTask
 uint8_t          stockFetchIdx    = 0;   // the slot fetchStock() asks for (netTask only)
+uint8_t          githubSub        = 0;   // 0 profile, 1 Actions, 2 pull requests
+uint8_t          githubActionsPage = 0;  // on the Actions screen: 0 pass/fail/queue/run, 1 cancelled/timed out/startup failure
 
 void buildStockList() {
   stockActiveCount = 0;
@@ -1093,8 +1104,9 @@ void drawPageDots() {
   }
   // Entry dots on the right edge on a page with several entries (spec D9):
   // filled = the stock shown, hollow = the others, like the page dots.
-  const uint8_t entries = currentApp == PAGE_STOCK ? stockActiveCount : currentApp == PAGE_COIN ? coinActiveCount : 0;
-  const uint8_t shown   = currentApp == PAGE_STOCK ? stockSub : coinSub;
+  const uint8_t entries = currentApp == PAGE_STOCK ? stockActiveCount : currentApp == PAGE_COIN ? coinActiveCount :
+      currentApp == PAGE_GITHUB && settings.githubToken[0] && settings.githubRepoCount ? 3 : 0;
+  const uint8_t shown   = currentApp == PAGE_STOCK ? stockSub : currentApp == PAGE_COIN ? coinSub : githubSub;
   if (entries >= 2) {
     for (uint8_t i = 0; i < entries; i++) {
       const int y = subDotY(i, entries, SCREEN_H);
@@ -1172,6 +1184,11 @@ void switchApp(int8_t delta) {
 // non-empty ssid+password were parsed from it at begin().
 bool wifiConfigured() { return wifiManager.tieneCredenciales(); }
 bool githubConfigured() { return settings.githubUser[0] != '\0'; }
+// The Actions summary screen is on show (it takes vertical swipes).
+bool githubActionsShown() {
+  return currentApp == PAGE_GITHUB && githubSub == 1 && githubConfigured() &&
+         settings.githubToken[0] && settings.githubRepoCount;
+}
 bool stockConfigured() { return settings.stockKey[0] != '\0' && stockActiveCount > 0; }
 
 // Network fetches call this before doing anything. It is a pure status
@@ -1491,6 +1508,87 @@ bool fetchGithub() {
   g.updatedAt = millis();
   g.valid     = true;
   publishNetData(netShared.github, g);
+  return true;
+}
+
+// Fetch one count per pass so other background sources can run between requests.
+bool fetchGithubSummary() {
+  static GithubProgress progress;
+  static char since[24];
+  if (!clockTrusted) return false;
+  if (progress.repo == 0 && progress.step == 0) {
+    if (!formatIsoUtc((long long)time(nullptr) - 24LL * 3600, since, sizeof since)) return false;
+  }
+  const uint8_t step = progress.step;
+  const char *name = settings.githubRepos[progress.repo];
+  const char *runStatus = githubRunStatus(step);
+  String url;
+  if (runStatus) {
+    url = String("https://api.github.com/repos/") + name + "/actions/runs?per_page=1&status=" +
+          runStatus + "&created=%3E%3D" + since;
+  } else {
+    url = String("https://api.github.com/search/issues?per_page=1&q=is%3Apr+is%3Aopen+repo%3A") + name;
+  }
+  WiFiClientSecure client;
+  client.useBuiltinCACertBundle();
+  client.setHandshakeTimeout(TLS_HANDSHAKE_TIMEOUT_S);
+  HTTPClient http;
+  http.setTimeout(HTTP_TIMEOUT_MS);
+  http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
+  bool ok = false, skip = false;
+  int count = 0;
+  if (http.begin(client, url)) {
+    http.addHeader("User-Agent", "Monitor-Buddy/" FW_VERSION);
+    http.addHeader("Authorization", String("Bearer ") + settings.githubToken);
+    http.addHeader("Accept", "application/vnd.github+json");
+    const int status = http.GET();
+    const GithubResult result = githubClassify(status);
+    if (result == GH_RESULT_OK) {
+      const bool search = step == GH_STEP_PULLS;
+      JsonDocument filter, doc;
+      filter["total_count"] = true;
+      if (search) filter["incomplete_results"] = true;
+      if (!deserializeJson(doc, http.getString(), DeserializationOption::Filter(filter)) &&
+          doc["total_count"].is<int>() && doc["total_count"].as<int>() >= 0 &&
+          (!search || (doc["incomplete_results"].is<bool>() && !doc["incomplete_results"].as<bool>()))) {
+        count = doc["total_count"].as<int>();
+        ok = true;
+      }
+    } else if (result == GH_RESULT_REPO_ERROR) {
+      // One repository gone, renamed or out of the token's reach must not
+      // blank the screen for the others: skip it and say so on the screen.
+      Serial.printf("[net] github summary: %s unavailable (HTTP %d), skipped\n", name, status);
+      skip = true;
+    } else {
+      Serial.printf("[net] github summary HTTP %d\n", status);
+    }
+    http.end();
+  }
+  if (!ok && !skip) {
+    GithubSummary current = netShared.githubSummary;
+    current.error = true;
+    publishNetData(netShared.githubSummary, current);
+    progress.reset();
+    return false;
+  }
+  const bool done = skip ? progress.skipRepo(settings.githubRepoCount)
+                         : progress.add(count, settings.githubRepoCount);
+  if (done) {
+    GithubSummary pending{};
+    pending.success = progress.counts.success;
+    pending.failure = progress.counts.failure;
+    pending.queued = progress.counts.queued;
+    pending.running = progress.counts.running;
+    pending.cancelled = progress.counts.cancelled;
+    pending.timedOut = progress.counts.timedOut;
+    pending.startupFailure = progress.counts.startupFailure;
+    pending.pulls = progress.counts.pulls;
+    pending.failedRepos = progress.failedRepos;
+    pending.valid = true;
+    pending.updatedAt = millis();
+    publishNetData(netShared.githubSummary, pending);
+    progress.reset();
+  }
   return true;
 }
 
@@ -2230,6 +2328,63 @@ void drawGithub() {
     drawPageDots(); return;
   }
   if (drawWifiGate()) return;
+  if (githubSub && settings.githubToken[0] && settings.githubRepoCount) {
+    const GithubSummary &s = netView.githubSummary;
+    if (!s.valid) {
+      centeredText(s.error ? "GITHUB ERROR" : "UPDATING", 64, 3);
+      if (s.error) centeredText("CHECK TOKEN / REPOS", 110, 2);
+      drawPageDots(); return;
+    }
+    if (s.failedRepos >= settings.githubRepoCount) {
+      // Every repository was skipped: zeros would look like a quiet day.
+      centeredText("REPOS UNAVAILABLE", 64, 2);
+      centeredText("CHECK NAMES / TOKEN", 100, 2);
+      drawPageDots(); return;
+    }
+    const int scale = 2;
+    drawBitmapScaled(14, (SCREEN_H - GH_H * scale) / 2, bmp_github, GH_W, GH_H, scale, COL_GHLOGO);
+    char count[16];
+    if (githubSub == 1) {
+      // Two Actions screens: swipe down for the runs that ended without a
+      // pass or fail, up to come back (handleTouch).
+      const bool more = githubActionsPage == 1;
+      gfx->setTextColor(COL_LABEL); gfx->setTextSize(1);
+      gfx->setCursor(150, 14); gfx->print(more ? "ACTIONS - LAST 24H 2/2" : "ACTIONS - LAST 24H 1/2");
+      const int values[] = {s.success, s.failure, s.queued, s.running};
+      const char *labels[] = {"PASS", "FAIL", "QUEUE", "RUN"};
+      const uint16_t colors[] = {COL_PRICE_UP, COL_PRICE_DOWN, COL_GHNUM, COL_VALUE};
+      const int moreValues[] = {s.cancelled, s.timedOut, s.startupFailure};
+      const char *moreLabels[] = {"CANCELLED", "TIMED OUT", "START FAIL"};
+      const uint16_t moreColors[] = {COL_VALUE, COL_PRICE_DOWN, COL_PRICE_DOWN};
+      const int n = more ? 3 : 4;
+      for (int i = 0; i < n; i++) {
+        const int x = i % 2 == 0 ? 150 : 230;
+        const int y = i < 2 ? 35 : 94;
+        formatCount(more ? moreValues[i] : values[i], count, sizeof(count));
+        const size_t len = strlen(count);
+        gfx->setTextColor(more ? moreColors[i] : colors[i]); gfx->setTextSize(len <= 3 ? 4 : len <= 4 ? 3 : 2);
+        gfx->setCursor(x, y); gfx->print(count);
+        gfx->setTextColor(COL_LABEL); gfx->setTextSize(1);
+        gfx->setCursor(x, y + 34); gfx->print(more ? moreLabels[i] : labels[i]);
+      }
+    } else {
+      formatCount(s.pulls, count, sizeof(count));
+      gfx->setTextColor(COL_GHNUM); gfx->setTextSize(followerTextSize(count));
+      gfx->setCursor(150, 22); gfx->print(count);
+      gfx->setTextColor(COL_LABEL); gfx->setTextSize(2);
+      gfx->setCursor(150, 78); gfx->print("OPEN");
+      gfx->setTextSize(1);
+      gfx->setCursor(150, 110); gfx->print("PULL REQUESTS");
+    }
+    if (s.error) {
+      centeredText("UPDATE FAILED", 145, 1);
+    } else if (s.failedRepos) {
+      char note[32];
+      snprintf(note, sizeof note, "%u REPO%s UNAVAILABLE", (unsigned)s.failedRepos, s.failedRepos == 1 ? "" : "S");
+      centeredText(note, 145, 1);
+    }
+    drawPageDots(); return;
+  }
   const GithubData &g = netView.github;
   if (!g.valid) { centeredText("UPDATING", 74, 3); drawPageDots(); return; }
 
@@ -2707,6 +2862,10 @@ void triggerFaceTap() {
   } else if (currentApp == PAGE_COIN && coinActiveCount >= 2) {
     coinSub = (coinSub + 1) % coinActiveCount;
     pressPulse = 1.0f;
+  } else if (currentApp == PAGE_GITHUB && settings.githubToken[0] && settings.githubRepoCount) {
+    githubSub = (githubSub + 1) % 3;
+    githubActionsPage = 0;              // the Actions screen always opens on its first page
+    pressPulse = 1.0f;
   } else {
     switchApp(1);
   }
@@ -2773,6 +2932,15 @@ void readTouch() {
       if (touchDark) nightWake();                 // the dark: wake, don't flip the page
       else switchApp(dx < 0 ? 1 : -1);
       touchSwipeDone = true;     // one page per swipe
+      touchMoved = true;
+      touchPortalArmed = false;
+    } else if (abs(dy) > 55 && abs(dy) > abs(dx)+18 && !touchDark && githubActionsShown()) {
+      // The Actions screen owns vertical swipes: down shows the second page,
+      // up the first. Brightness swipes work on every other screen.
+      githubActionsPage = dy > 0 ? 1 : 0;
+      pressPulse = 1.0f;
+      nextAutoPage = now + PAGE_AUTO_INTERVAL_MS;
+      touchSwipeDone = true;     // one flip per swipe
       touchMoved = true;
       touchPortalArmed = false;
     } else if (abs(dy) > 55 && abs(dy) > abs(dx)+18) {
@@ -2966,7 +3134,7 @@ static void logNetHealth() {
 }
 
 void netTask(void *) {
-  FetchPacer weatherPacer, stockPacer, githubPacer, finnhubCoinPacer, coinbasePacer;
+  FetchPacer weatherPacer, stockPacer, githubPacer, githubSummaryPacer, finnhubCoinPacer, coinbasePacer;
   uint32_t lastHealthLogMs = millis();
   bool tlsHealthLogged = false;
 
@@ -3006,6 +3174,12 @@ void netTask(void *) {
         && githubPacer.ready(now)) {
       runFetch("github", fetchGithub, githubPacer, now, 0, GITHUB_RETRY_MAX_MS);
       ran = usedTls = true;
+    } else if (settings.pages[PAGE_GITHUB] && githubConfigured() && settings.githubToken[0] &&
+        settings.githubRepoCount && clockTrusted &&
+        (!netShared.githubSummary.valid || now - netShared.githubSummary.updatedAt >= GITHUB_REFRESH_INTERVAL_MS) &&
+        githubSummaryPacer.ready(now)) {
+      runFetch("github summary", fetchGithubSummary, githubSummaryPacer, now, 0, GITHUB_RETRY_MAX_MS);
+      ran = usedTls = true;
     }
 
     // Stack use peaks during the first HTTPS handshake; log then, and every 5 min.
@@ -3037,7 +3211,7 @@ void calibrateNeutral() {
 // ── Arduino entry points ──────────────────────────────────
 
 void setup() {
-  // TX: room for a whole protocol line (2 KB), so a GET reply is never cut
+  // TX: room for a whole protocol line, so a GET reply is never cut
   // short by setTxTimeoutMs(0) below. RX: twice that, so an over-long line
   // that arrives in one burst still fits whole, newline included, and gets
   // its "line too long" reply instead of being truncated by the driver.

@@ -30,7 +30,7 @@ It is also genuinely useful when you swipe past the face:
 - **Stocks**: up to five US symbols, via a free Finnhub account. Tap the page to go to the next one.
 - **Coins**: up to five crypto pairs in your currency, from Coinbase (no account needed, with a 24-hour chart) or Finnhub. Tap to go to the next one.
 - **Night mode**: dims the screen between two hours and gives the face a sleepy look
-- **GitHub stats** for your username
+- **GitHub stats** for your username, with optional Actions and pull request summaries for up to five repositories
 - **5 colour themes**, from plain white-on-black to a green-up / red-down semantic theme
 - **Toggle any page on or off** so your Buddy only shows what you care about
 - **Left or right side** of your monitor: one setting turns the screen, touch and eye movement around for a right-side mount
@@ -47,7 +47,7 @@ The whole thing is a **cheap Waveshare ESP32-C6 touchscreen** and **one 3D-print
 
 | Item                                                                          | Quantity | Where                                                                                                                |
 | ----------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------- |
-| 3D-printed holder: `Monitor-Buddy_flat.STL` **or** `Monitor-Buddy_recess.STL` **or** one of the Top Mount options | 1        | [MakerWorld](https://makerworld.com/en/models/3241960-monitor-buddy)                                                 |
+| 3D-printed holder: `Monitor-Buddy_flat.STL` **or** `Monitor-Buddy_recess.STL` | 1        | [MakerWorld](https://makerworld.com/en/models/3241960-monitor-buddy)                                                 |
 | Waveshare ESP32-C6-Touch-LCD-1.47                                             | 1        | [AliExpress](https://s.click.aliexpress.com/e/_c33mPWKx) · [Amazon](https://www.amazon.com/dp/B0F8B8VJR6)            |
 | USB-C cable (power and flashing)                                              | 1        | [AliExpress](https://www.aliexpress.com/item/1005008819293735.html) · [Amazon](https://www.amazon.com/dp/B0CMP2LSP2) |
 
@@ -118,8 +118,9 @@ You need **Chrome or Edge on a computer** (Windows, macOS, Linux or ChromeOS). T
 - **Coins:** in the **Coins** box, choose Coinbase (no account needed, with a 24-hour chart) or Finnhub (uses the same key, no chart), then the coin, then the currency. Only pairs that exist on that source are offered. **More coins** holds four more.
 - **Clock and night mode:** the **Clock** box has the 24 or 12-hour choice. Open **Night mode** to pick the hours and the night brightness.
 - **Brightness:** the day slider is in **Look and pages**.
+- **GitHub:** enter your username. To add the Actions and pull request screens, create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens) for your account with read-only **Actions**, **Pull requests** and **Metadata** permissions on the repositories you want to monitor. Enter it in the GitHub section, select **Load repositories**, and choose up to five. Only repositories owned by that username and accessible to the token are listed, including private repositories. Tap the GitHub screen to cycle through the profile, Actions and pull request screens. The Actions screen shows successful, failed, queued and in-progress runs created in the last 24 hours; swipe down on it for cancelled, timed-out and startup-failure runs, and up to come back (on that screen a vertical swipe changes pages, not brightness). Pull requests show the current open count. The summaries refresh every 30 minutes once the clock is synchronized. A repository that has been deleted, renamed or is no longer shared with the token is skipped, and the screen says how many were; the other repositories still count.
 
-Your settings go straight to the Buddy. The page stores nothing in your browser, and the only requests that leave your computer are the coin lists (Coinbase, and Finnhub if you entered a key), the city search (Open-Meteo) and the **Check** buttons, which ask Finnhub, Coinbase and GitHub whether your key, coins and username work.
+Your settings go straight to the Buddy. The page stores nothing in your browser, and requests that leave your computer are the coin lists (Coinbase, and Finnhub if you entered a key), the city search (Open-Meteo), the **Check** buttons, and the GitHub repository list when requested. The token is sent to GitHub over HTTPS, stored unencrypted on the Buddy, and included in settings backups and serial GET responses. Protect access to the board and backup files; revoke the token on GitHub if it is exposed.
 
 If an install gets interrupted, say the cable came out halfway, the Buddy can't start any more. That sounds worse than it is: connect it again and the page notices, offers **Install the firmware again**, and keeps the settings that were already on the board. If the page ever says it couldn't get ready for the install, unplug the Buddy, plug it back in and click **Try again**. The web flasher never needs the BOOT or RESET buttons.
 

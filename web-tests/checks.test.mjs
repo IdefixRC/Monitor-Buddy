@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkStock, checkGithub, checkCoin } from "../web/js/checks.js";
+import { checkStock, checkGithub, checkCoin, listGithubRepositories } from "../web/js/checks.js";
 
 // A fake fetch that records the URLs it was given and answers with one reply,
 // or throws for a network error.
@@ -88,6 +88,48 @@ test("github: the URL is exact and encoded", async () => {
   const f = fake({ status: 200, body: { followers: 0, public_repos: 0 } });
   await checkGithub(f, "octo cat/x");
   assert.deepEqual(f.urls, ["https://api.github.com/users/octo%20cat%2Fx"]);
+});
+
+test("GitHub repository picker authenticates, paginates and filters by owner", async () => {
+  const calls = [];
+  const fetcher = async (url, options) => {
+    calls.push({ url, options });
+    const body = calls.length === 1
+      ? Array.from({ length: 100 }, (_, i) => ({ full_name: `Octo/repo${i}`, owner: { login: "Octo" } }))
+      : [{ full_name: "Other/private", owner: { login: "Other" } }, { full_name: "octo/last", owner: { login: "octo" } }];
+    return { ok: true, status: 200, json: async () => body };
+  };
+  const result = await listGithubRepositories(fetcher, "OCTO", "token");
+  assert.equal(result.status, "ok");
+  assert.equal(result.repos.length, 101);
+  assert.equal(result.repos.at(-1).name, "octo/last");
+  assert.match(calls[0].url, /affiliation=owner&sort=pushed&per_page=100&page=1$/);
+  assert.equal(calls[0].options.headers.Authorization, "Bearer token");
+  assert.match(calls[1].url, /page=2$/);
+  assert.ok(calls.every(({ url }) => !url.includes("token")));
+});
+
+test("GitHub repository list leaves out archived repositories and keeps what the picker shows", async () => {
+  const body = [
+    { full_name: "octo/live", owner: { login: "octo" }, private: true, fork: false, archived: false, pushed_at: "2026-11-20T10:00:00Z" },
+    { full_name: "octo/old", owner: { login: "octo" }, private: false, fork: false, archived: true, pushed_at: "2019-01-01T00:00:00Z" },
+    { full_name: "octo/copy", owner: { login: "octo" }, private: false, fork: true, archived: false, pushed_at: null },
+    { full_name: "octo/sparse", owner: { login: "octo" } },
+  ];
+  const result = await listGithubRepositories(async () => ({ ok: true, status: 200, json: async () => body }), "octo", "t");
+  assert.equal(result.status, "ok");
+  assert.deepEqual(result.repos, [
+    { name: "octo/live", private: true, fork: false, pushedAt: "2026-11-20T10:00:00Z" },
+    { name: "octo/copy", private: false, fork: true, pushedAt: null },
+    { name: "octo/sparse", private: false, fork: false, pushedAt: null },
+  ]);
+});
+
+test("GitHub repository picker surfaces token, permission, and malformed response errors", async () => {
+  for (const [status, expected] of [[401, "bad_token"], [403, "forbidden"], [429, "forbidden"], [500, "network"]])
+    assert.equal((await listGithubRepositories(fake({ status }), "octo", "token")).status, expected);
+  assert.equal((await listGithubRepositories(fake({ status: 200, body: {} }), "octo", "token")).status, "network");
+  assert.equal((await listGithubRepositories(down(), "octo", "token")).status, "network");
 });
 
 test("checkCoin: Coinbase stats, 404 is not found", async () => {

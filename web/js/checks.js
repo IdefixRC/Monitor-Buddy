@@ -48,6 +48,41 @@ export async function checkGithub(fetchFn, user) {
   return { status: "ok", followers: body.followers, repos: body.public_repos };
 }
 
+// List only repositories owned by the configured user, including private ones
+// the token can read, most recently pushed first, without archived ones.
+// A full page requires another request.
+// -> { status: "ok", repos: [{ name, private, fork, pushedAt }] }
+//  | { status: "bad_token" | "forbidden" | "network" | "too_many" }
+export async function listGithubRepositories(fetchFn, user, token) {
+  const repos = [];
+  for (let page = 1; page <= 100; page++) {
+    let res;
+    try {
+      res = await fetchFn(`https://api.github.com/user/repos?affiliation=owner&sort=pushed&per_page=100&page=${page}`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" },
+      });
+    } catch { return { status: "network" }; }
+    if (res.status === 401) return { status: "bad_token" };
+    if (res.status === 403 || res.status === 429) return { status: "forbidden" };
+    if (!res.ok) return { status: "network" };
+    const body = await bodyOf(res);
+    if (!Array.isArray(body) || body.some((r) => typeof r?.full_name !== "string" || typeof r?.owner?.login !== "string"))
+      return { status: "network" };
+    // Archived repositories are read-only: no pushes or new pull requests, so
+    // nothing new to count. Forks stay, marked, for the picker to tuck away.
+    repos.push(...body
+      .filter((r) => r.owner.login.toLowerCase() === user.toLowerCase() && r.archived !== true)
+      .map((r) => ({
+        name: r.full_name,
+        private: r.private === true,
+        fork: r.fork === true,
+        pushedAt: typeof r.pushed_at === "string" ? r.pushed_at : null,
+      })));
+    if (body.length < 100) return { status: "ok", repos };
+  }
+  return { status: "too_many" };
+}
+
 const COINBASE_PRODUCTS = "https://api.exchange.coinbase.com/products/";
 
 // A coin pair such as "SOL-EUR" on one source ("coinbase" needs no key,

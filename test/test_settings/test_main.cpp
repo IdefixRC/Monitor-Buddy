@@ -87,6 +87,7 @@ static void test_load_applies_every_key() {
   JsonDocument file;
   deserializeJson(file,
     "{\"v\":1,\"mount\":\"right\",\"theme\":4,\"brightness\":99,\"github_user\":\"octo-cat\","
+    "\"github_token\":\"\",\"github_repos\":[],"
     "\"tz_name\":\"Europe/Berlin\",\"tz_rule\":\"CET-1CEST,M3.5.0,M10.5.0/3\","
     "\"ticker\":\"AVGO\",\"stocks\":[{\"symbol\":\"AVGO\",\"on\":true}],\"stock_key\":\"abc123\",\"coins\":[{\"pair\":\"BTC-USD\",\"source\":\"coinbase\",\"on\":true}],\"lat\":\"48.1374\",\"lon\":\"11.5755\","
     "\"clock_format\":\"12h\",\"temp_unit\":\"fahrenheit\",\"wind_unit\":\"mph\","
@@ -388,13 +389,18 @@ static void test_merge_takes_a_new_brightness() {
 // maximum, five stocks and five coins. A key missing from a file holds its
 // short default, so "every field at max" and "every path added" cannot happen
 // together; after a 1.2 -> 1.3 update only the new keys are reported, which
-// are "brightness", "clock_format", "night", "coins" and "pages.coin" (the paths #24 added
-// are in the line, with no reserve). The line must fit the 2,048-byte reply
-// buffer with a quarter to spare.
+// include the added paths. The line must fit the reply buffer with a quarter to spare.
 static void test_largest_get_reply_fits_with_room() {
   Settings s = makeDefaults();
   s.mount = MOUNT_RIGHT; s.theme = 4;
   memset(s.githubUser, 'a', 39); s.githubUser[39] = '\0';
+  memset(s.githubToken, 't', 254); s.githubToken[254] = '\0';
+  for (uint8_t i = 0; i < SETTINGS_GITHUB_REPO_MAX; i++) {
+    memset(s.githubRepos[i], 'a', 140);
+    s.githubRepos[i][39] = '/';
+    s.githubRepos[i][140] = '\0';
+  }
+  s.githubRepoCount = SETTINGS_GITHUB_REPO_MAX;
   memset(s.tzName, 'a', 64);     s.tzName[64] = '\0';
   memset(s.tzRule, 'A', 64);     s.tzRule[64] = '\0';
   memset(s.ticker, 'A', 10);     s.ticker[10] = '\0';
@@ -417,10 +423,10 @@ static void test_largest_get_reply_fits_with_room() {
   d["v"] = CONFIG_VERSION; d["stored"] = true;
   settingsToJson(s, d["config"].to<JsonObject>());
   JsonArray added = d["added"].to<JsonArray>();
-  const char *all[] = {"brightness", "clock_format", "night", "coins", "pages.coin"};
+  const char *all[] = {"brightness", "github_token", "github_repos", "clock_format", "night", "coins", "pages.coin"};
   for (const char *k : all) added.add(k);
   size_t line = 4 + measureJson(d) + 1;   // "@MB " + JSON + "\n"
-  TEST_ASSERT_LESS_OR_EQUAL(2048 * 3 / 4, line);
+  TEST_ASSERT_LESS_OR_EQUAL(4096 * 3 / 4, line);
 }
 
 // The largest SET line the flasher sends: the whole config plus Wi-Fi.
@@ -428,6 +434,13 @@ static void test_largest_set_line_fits_with_room() {
   Settings s = makeDefaults();
   s.mount = MOUNT_RIGHT; s.theme = 4;
   memset(s.githubUser, 'a', 39); s.githubUser[39] = '\0';
+  memset(s.githubToken, 't', 254); s.githubToken[254] = '\0';
+  for (uint8_t i = 0; i < SETTINGS_GITHUB_REPO_MAX; i++) {
+    memset(s.githubRepos[i], 'a', 140);
+    s.githubRepos[i][39] = '/';
+    s.githubRepos[i][140] = '\0';
+  }
+  s.githubRepoCount = SETTINGS_GITHUB_REPO_MAX;
   memset(s.tzName, 'a', 64);     s.tzName[64] = '\0';
   memset(s.tzRule, 'A', 64);     s.tzRule[64] = '\0';
   for (uint8_t i = 0; i < SETTINGS_STOCK_MAX; i++) { memset(s.stocks[i].symbol, 'A', 10); s.stocks[i].symbol[10] = '\0'; s.stocks[i].on = true; }
@@ -451,7 +464,7 @@ static void test_largest_set_line_fits_with_room() {
   d["wifi"]["ssid"] = std::string(32, 's');
   d["wifi"]["password"] = std::string(63, 'p');
   size_t line = 8 + measureJson(d) + 1;   // "@MB SET " + JSON + "\n"
-  TEST_ASSERT_LESS_OR_EQUAL(2048 * 3 / 4, line);
+  TEST_ASSERT_LESS_OR_EQUAL(4096 * 3 / 4, line);
 }
 
 int main(int, char **) {

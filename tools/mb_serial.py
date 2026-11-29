@@ -502,10 +502,10 @@ def selftest(port):
         r = command(s, "SET", {"config": {"ticker": "ZZZZ"}, "wifi": {"ssid": "", "password": "x"}})
         check("valid config + invalid wifi rejected", r.get("ok") is False and "wifi.ssid" in r.get("errors", {}), r)
         check("nothing saved after rejects", command(s, "GET").get("config") == original)
-        r = ask(s, "@MB SET " + "x" * 2100, "SET")
+        r = ask(s, "@MB SET " + "x" * 4200, "SET")
         check("line too long", r == {"ok": False, "cmd": "SET", "error": "line too long"}, r)
         try:   # the tool's own path must show the error, not time out
-            r = command(s, "SET", {"config": {"github_user": "x" * 2100}})
+            r = command(s, "SET", {"config": {"github_user": "x" * 4200}})
         except TimeoutError as e:
             r = str(e)
         check("oversize SET from command() reports line too long",

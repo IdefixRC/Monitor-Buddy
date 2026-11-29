@@ -473,6 +473,45 @@ function drawGithub(c, live) {
     + txt("REPOS", rx, 140, 1, c.label);
 }
 
+export const SAMPLE_GITHUB_SUMMARY = { success: 12, failure: 1, queued: 2, running: 1, cancelled: 3, timedOut: 0, startupFailure: 1, pulls: 3 };
+
+// The Actions (index 1, page 0 or 1) and pull request (index 2) screens, as
+// drawGithub() in src/main.cpp draws them.
+export function drawGithubSummary(c, index, counts = SAMPLE_GITHUB_SUMMARY, error = false, page = 0) {
+  let s = `<path fill="${c.ghLogo}" shape-rendering="crispEdges" transform="translate(14 ${(SCREEN_H - 112) / 2}) scale(2)" d="${GITHUB_D}"/>`;
+  if (index === 1) {
+    const more = page === 1;
+    s += txt(more ? "ACTIONS - LAST 24H 2/2" : "ACTIONS - LAST 24H 1/2", 150, 14, 1, c.label);
+    const values = more ? [counts.cancelled, counts.timedOut, counts.startupFailure]
+      : [counts.success, counts.failure, counts.queued, counts.running];
+    const labels = more ? ["CANCELLED", "TIMED OUT", "START FAIL"] : ["PASS", "FAIL", "QUEUE", "RUN"];
+    const colors = more ? [c.value, c.priceDown, c.priceDown] : [c.priceUp, c.priceDown, c.ghNum, c.value];
+    values.forEach((value, i) => {
+      const count = formatCount(value);
+      const x = i % 2 === 0 ? 150 : 230, y = i < 2 ? 35 : 94;
+      s += txt(count, x, y, count.length <= 3 ? 4 : count.length <= 4 ? 3 : 2, colors[i])
+        + txt(labels[i], x, y + 34, 1, c.label);
+    });
+  } else {
+    const count = formatCount(counts.pulls);
+    s += txt(count, 150, 22, followerTextSize(count), c.ghNum) + txt("OPEN", 150, 78, 2, c.label)
+      + txt("PULL REQUESTS", 150, 110, 1, c.label);
+  }
+  return s + (error ? centred("UPDATE FAILED", 145, 1, FG) : "");
+}
+
+const githubSummaryOn = (config) => !!(config.github_token && config.github_repos?.length);
+
+// The preview's click order on the GitHub page. On the Buddy a tap moves
+// between the three screens (index) and a vertical swipe between the two
+// Actions pages; the preview has no swipe, so a click walks both pages.
+export const GITHUB_PREVIEW_STEPS = [
+  { index: 0, page: 0 },   // profile
+  { index: 1, page: 0 },   // Actions: pass, fail, queued, running
+  { index: 1, page: 1 },   // Actions: cancelled, timed out, startup failure
+  { index: 2, page: 0 },   // open pull requests
+];
+
 // ── The holder ────────────────────────────────────────────
 // Scene units: the screen is 320x172 at (40, 40), inside the glass and the
 // printed body; the tab runs behind the monitor's edge. For a right-side mount
@@ -639,7 +678,7 @@ export function createPreview(container) {
   let live = {};
   let face = null;
   let tick = 0;
-  const sub = { stock: 0, coin: 0 };   // the entry shown on the stock and the coin page
+  const sub = { stock: 0, coin: 0, github: 0 };
   let compact = false;
   // The pause button's text sits in its own span, so the compact strip can
   // show the icon alone and keep the accessible name.
@@ -684,12 +723,16 @@ export function createPreview(container) {
         : key === "moon" ? drawMoon(c, now)
         : key === "stock" ? drawStock(c, config, live, entry)
         : key === "coin" ? (coinEntry ? drawCoin(c, coinEntry, live) : "")
-        : drawGithub(c, live);
+        : sub.github && githubSummaryOn(config)
+          ? drawGithubSummary(c, GITHUB_PREVIEW_STEPS[sub.github].index, SAMPLE_GITHUB_SUMMARY, false,
+              GITHUB_PREVIEW_STEPS[sub.github].page)
+          : drawGithub(c, live);
     }
     dotLayer.innerHTML = dots(cycle.pages.length, cycle.index);
-    const entries = key === "stock" ? stocks : key === "coin" ? coins : [];
+    const entries = key === "stock" ? stocks : key === "coin" ? coins
+      : key === "github" && githubSummaryOn(config) ? [0, 1, 2] : [];
     if (entries.length >= 2) {
-      const shown = sub[key] % entries.length;
+      const shown = key === "github" ? GITHUB_PREVIEW_STEPS[sub.github].index : sub[key] % entries.length;
       for (let i = 0; i < entries.length; i++) {
         const cy = subDotY(i, entries.length, SCREEN_H);
         dotLayer.innerHTML += i === shown
@@ -705,7 +748,7 @@ export function createPreview(container) {
     if (key === "github" && config.github_user) text += ` · ${config.github_user}`;
     const sample = (key === "weather")
       || (key === "stock" && !isNum(priceOf(live, shownTicker)))
-      || (key === "github" && !isNum(live.followers))
+      || (key === "github" && (sub.github !== 0 || !isNum(live.followers)))
       || (key === "coin" && coinEntry && !coinIsLive(coinEntry, live));
     if (sample) text += ` (${S.previewSample})`;
     caption.textContent = text;
@@ -724,6 +767,11 @@ export function createPreview(container) {
   // several; after the last one, the next page.
   const next = () => {
     const key = cycle.page;
+    if (key === "github" && githubSummaryOn(config)) {
+      sub.github = (sub.github + 1) % GITHUB_PREVIEW_STEPS.length;
+      cycle.endHold(); cycle.schedule(); draw();
+      return;
+    }
     const count = key === "stock" ? activeStocks(config).length : key === "coin" ? usableCoins(config).length : 0;
     if (count < 2) { cycle.next(); return; }
     const step = clickStep(sub[key] % count, count);
@@ -742,6 +790,7 @@ export function createPreview(container) {
     live = nextLive || {};
     sub.stock = Math.min(sub.stock, Math.max(0, activeStocks(config).length - 1));
     sub.coin = Math.min(sub.coin, Math.max(0, usableCoins(config).length - 1));
+    if (!githubSummaryOn(config)) sub.github = 0;
     cycle.setPages(pageList(config));
     layout();
     draw();

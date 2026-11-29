@@ -10,7 +10,7 @@ import { PAGE_KEYS, mergeConfig, makeBackup, readBackup, backupFileName, BadBack
 import { parseConfigH } from "./configh.js";
 import { ruleForZone, ruleUpdate } from "./tz.js";
 import { searchCity } from "./geocode.js";
-import { checkStock, checkGithub, checkCoin } from "./checks.js";
+import { checkStock, checkGithub, checkCoin, listGithubRepositories } from "./checks.js";
 import { loadCoinList, searchCoins, quotesFor, defaultQuote, splitPair, coinPriceKey } from "./coins.js";
 import { createFace } from "./face.js";
 import { createPreview, THEMES, SHOWN_ORDER, formatCoinPrice } from "./preview.js";
@@ -22,7 +22,7 @@ import {
   moveSlot, applySlots, stockIndexOfSlot, fieldState, STOCK_SLOTS,
   remapStockErrors, dropSlotErrors, backupConfig, rederiveSlots, applyAfterFlash,
   applyCoinSlots, coinIndexOfSlot, COIN_SLOTS, COIN_SOURCES, coinListId, coinRowState,
-  hourLabel, levelToPercent, percentToLevel,
+  hourLabel, levelToPercent, percentToLevel, repoPicker, repoShortName, timeAgo,
 } from "./form.js";
 
 const params = new URLSearchParams(location.search);
@@ -1702,15 +1702,117 @@ function showForm({ say: message = "", tone = "", focus, moved = 0 } = {}) {
       key: "github_user", label: S.form.githubUser, help: "github_user", value: f.config.github_user, hint: S.form.githubEmpty,
       set: (v) => {
         f.config.github_user = v.trim();
+        clearAvailableRepos();
+        renderRepos();
         delete app.live.followers;
         delete app.live.repos;
         ghResult.textContent = "";
       },
     });
-    const githubSection = section(S.form.sections.github, github.el, h("div", { class: "check" }, ghCheck, ghOff, ghResult));
+    // The repository picker: the chosen ones as removable chips, then a
+    // filter, an older-forks switch and the loaded repositories not chosen yet.
+    const repoResult = h("p", { class: "check__result", "aria-live": "polite" });
+    const chosenHead = h("p", { class: "repo-picker__head" });
+    const chosenList = h("ul", { class: "repo-chips" });
+    const repoFilterInput = h("input", {
+      type: "search", class: "input", autocomplete: "off", spellcheck: "false", autocapitalize: "off",
+      placeholder: S.form.githubFilter, "aria-label": S.form.githubFilter,
+    });
+    const forkBox = h("input", { type: "checkbox" });
+    const forkText = h("span", { class: "choice__text" });
+    const forkToggle = h("label", { class: "choice" }, forkBox, forkText);
+    const repoTools = h("div", { class: "repo-tools" }, repoFilterInput, forkToggle);
+    const repoNote = h("p", { class: "field__hint", "aria-live": "polite" });
+    const repoList = h("div", { class: "repo-list", role: "group", "aria-label": S.form.githubAvailable });
+    const repoError = errorSlot("github_repos", []);
+    let availableRepos = [];   // { name, private, fork, pushedAt } from the last Load repositories
+    let repoFilter = "";
+    let showForks = false;
+    let reposLoading = false;
+    repoFilterInput.addEventListener("input", () => { repoFilter = repoFilterInput.value; renderRepos(); });
+    forkBox.addEventListener("change", () => { showForks = forkBox.checked; renderRepos(); });
+    function clearAvailableRepos() {
+      availableRepos = [];
+      repoFilter = repoFilterInput.value = "";
+    }
+    // Saves the new choice and keeps the keyboard focus near where it was:
+    // `focusNext` picks the control to land on once the list is redrawn.
+    function setRepos(next, focusNext) {
+      f.config.github_repos = next;
+      repoResult.textContent = "";
+      changed("github_repos");
+      renderRepos();
+      (focusNext() || (repoTools.hidden ? loadRepos : repoFilterInput)).focus();
+    }
+    function renderRepos() {
+      const selected = f.config.github_repos || [];
+      chosenHead.textContent = S.form.githubChosen(selected.length);
+      chosenList.hidden = !selected.length;
+      chosenList.replaceChildren(...selected.map((name, i) => h("li", { class: "repo-chip" },
+        h("span", { class: "repo-chip__name", title: name }, repoShortName(name)),
+        h("button", {
+          type: "button", class: "repo-chip__remove", "aria-label": S.form.githubRemove(name),
+          onclick: () => setRepos(selected.filter((r) => r !== name),
+            () => chosenList.querySelectorAll("button")[Math.min(i, selected.length - 2)]),
+        }, "×"))));
+
+      const pick = repoPicker(availableRepos, { selected, filter: repoFilter, showForks });
+      repoTools.hidden = !availableRepos.length;
+      forkToggle.hidden = !pick.olderForks;
+      forkText.textContent = S.form.githubShowForks(pick.olderForks);
+      repoList.hidden = !pick.rows.length;
+      repoList.replaceChildren(...pick.rows.map((r, i) => {
+        const ago = timeAgo(r.pushedAt);
+        const box = h("input", {
+          type: "checkbox", disabled: pick.full,
+          onchange: () => setRepos([...selected, r.name], () => repoList.querySelectorAll("input")[i]),
+        });
+        return h("label", { class: "choice repo-row", title: r.name }, box,
+          h("span", { class: "choice__text repo-row__name" }, repoShortName(r.name)),
+          r.private ? h("span", { class: "repo-badge" }, S.form.githubPrivate) : null,
+          r.fork ? h("span", { class: "repo-badge" }, S.form.githubFork) : null,
+          ago ? h("span", { class: "repo-row__meta" }, S.form.githubPushed(ago)) : null);
+      }));
+      repoNote.textContent = !availableRepos.length ? ""
+        : pick.full ? S.form.githubFull
+        : pick.rows.length ? ""
+        : pick.hiddenMatches ? S.form.githubForkMatches(pick.hiddenMatches)
+        : S.form.githubNoMatch;
+    }
+    const token = textField({
+      key: "github_token", label: S.form.githubToken, value: f.config.github_token || "",
+      hint: S.form.githubTokenHint, type: "password",
+      set: (v) => { f.config.github_token = v.trim(); clearAvailableRepos(); repoResult.textContent = ""; renderRepos(); },
+    });
+    const loadRepos = btn(S.form.githubLoadRepos, async () => {
+      const user = f.config.github_user, key = f.config.github_token;
+      repoResult.textContent = S.form.githubLoading;
+      repoResult.dataset.state = "";
+      reposLoading = true;
+      loadRepos.disabled = true;
+      const res = await listGithubRepositories(window.fetch.bind(window), user, key);
+      reposLoading = false;
+      if (!alive) return;
+      if (user !== f.config.github_user || key !== f.config.github_token) { refresh(); return; }
+      loadRepos.disabled = false;
+      if (res.status !== "ok") {
+        repoResult.textContent = S.form.githubRepoError;
+        repoResult.dataset.state = "bad";
+        return;
+      }
+      availableRepos = res.repos;
+      repoResult.textContent = res.repos.length ? "" : S.form.githubNoRepos;
+      renderRepos();
+    });
+    renderRepos();
+    const githubExtra = h("div", {}, token.el, h("p", { class: "field__hint" }, S.form.githubReposHint),
+      loadRepos, repoResult, chosenHead, chosenList, repoTools, repoNote, repoList, repoError);
+    const githubSection = section(S.form.sections.github, github.el, h("div", { class: "check" }, ghCheck, ghOff, ghResult), githubExtra);
     refreshers.push(() => {
       ghCheck.disabled = !f.config.github_user;
       ghOff.hidden = !!f.config.github_user;
+      githubExtra.hidden = fieldState(f, "github_token") !== "on" || fieldState(f, "github_repos") !== "on";
+      loadRepos.disabled = reposLoading || !f.config.github_user || !f.config.github_token;
     });
 
     // 8. Look and pages.

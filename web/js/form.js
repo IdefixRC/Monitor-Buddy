@@ -16,6 +16,8 @@ export const DEFAULTS = Object.freeze({
   theme: 2,
   brightness: 180,
   github_user: "",
+  github_token: "",
+  github_repos: Object.freeze([]),
   tz_name: "Asia/Singapore",
   tz_rule: "<+08>-8",
   ticker: "AAPL",
@@ -440,6 +442,12 @@ export function formErrors(state, zones) {
   const out = {};
   const { errors } = validateConfig(state.config);
   for (const [key, raw] of Object.entries(errors)) out[key] = fieldMessage(key, raw);
+  for (const key of Object.keys(out)) {
+    if (key.startsWith("github_repos[")) {
+      out.github_repos = S.errors.github_repos;
+      delete out[key];
+    }
+  }
   // Stock slots: list errors point at their slot; an empty slot that is on is an error.
   const mapped = remapStockErrors(state, out);
   for (const key of Object.keys(out)) delete out[key];
@@ -465,6 +473,10 @@ export function formErrors(state, zones) {
     }
   }
   if (fieldState(state, "brightness") !== "on") delete out.brightness;
+  for (const key of Object.keys(out)) {
+    if ((key === "github_token" && fieldState(state, "github_token") !== "on") ||
+        (key.startsWith("github_repos") && fieldState(state, "github_repos") !== "on")) delete out[key];
+  }
   const w = state.wifi;
   if (w && w.configure && w.choice === "new") {
     for (const [key, raw] of Object.entries(validateWifi({ ssid: w.ssid, password: w.password }).errors)) {
@@ -479,6 +491,7 @@ export function formErrors(state, zones) {
 export function redactLog(text) {
   return String(text)
     .replace(/("stock_key"\s*:\s*)"(?:[^"\\]|\\.)+"/g, '$1"<redacted>"')
+    .replace(/("github_token"\s*:\s*)"(?:[^"\\]|\\.)+"/g, '$1"<redacted>"')
     .replace(/("password"\s*:\s*)"(?:[^"\\]|\\.)+"/g, '$1"<redacted>"');
 }
 
@@ -536,7 +549,7 @@ export function previewPageFor(key, config) {
     case "tz_name": case "tz_rule": case "clock_format": return "clock";
     case "ticker": case "stock_key": case "check.stock": return "stock";
     case "check.coin": return "coin";
-    case "github_user": case "check.github": return "github";
+    case "github_user": case "github_token": case "github_repos": case "check.github": return "github";
     case "mount": return "face";
     case "brightness": return "stay"; // the preview doesn't simulate brightness
     case "theme": {
@@ -626,4 +639,55 @@ export function parseRich(text) {
   }
   flush();
   return out;
+}
+
+// ── GitHub repository picker ──────────────────────────────
+
+export const GITHUB_REPO_MAX = 5;   // settings.js github_repos max, SETTINGS_GITHUB_REPO_MAX on the Buddy
+
+// "owner/name" -> "name": every listed repository belongs to the GitHub username.
+export const repoShortName = (full) => String(full).slice(String(full).indexOf("/") + 1);
+
+// Forks pushed this recently stay in the list: a fork you work on (a
+// project you contribute to) is likely the one to watch. Older ones hide.
+export const FORK_RECENT_DAYS = 90;
+
+// A fork with no push in FORK_RECENT_DAYS (or no push time at all).
+export function staleFork(r, now = Date.now()) {
+  if (!r.fork) return false;
+  const pushed = Date.parse(r.pushedAt ?? "");
+  return Number.isNaN(pushed) || now - pushed > FORK_RECENT_DAYS * 86400000;
+}
+
+// The rows the picker lists: repositories not chosen yet, matching the filter
+// (by name, any case), older forks only when shown. olderForks counts the
+// older forks it could list; hiddenMatches the ones a filter matches while
+// they are hidden.
+export function repoPicker(repos, { selected = [], filter = "", showForks = false, now = Date.now() } = {}) {
+  const chosen = new Set(selected.map((s) => s.toLowerCase()));
+  const q = filter.trim().toLowerCase();
+  const open = repos.filter((r) => !chosen.has(r.name.toLowerCase()));
+  const matches = (r) => !q || repoShortName(r.name).toLowerCase().includes(q);
+  const stale = (r) => staleFork(r, now);
+  return {
+    rows: open.filter((r) => (showForks || !stale(r)) && matches(r)),
+    olderForks: open.filter(stale).length,
+    hiddenMatches: showForks || !q ? 0 : open.filter((r) => stale(r) && matches(r)).length,
+    full: selected.length >= GITHUB_REPO_MAX,
+  };
+}
+
+// How long ago an ISO time was, in words: "today", "yesterday", "3 days ago",
+// "2 months ago", "4 years ago". "" for a missing or unreadable time.
+export function timeAgo(iso, now = Date.now()) {
+  const then = Date.parse(iso ?? "");
+  if (Number.isNaN(then)) return "";
+  const days = Math.floor(Math.max(0, now - then) / 86400000);
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 30) return `${days} days ago`;
+  const months = Math.floor(days / 30.44);
+  if (months < 12) return months <= 1 ? "1 month ago" : `${months} months ago`;
+  const years = Math.floor(days / 365.25);
+  return years <= 1 ? "1 year ago" : `${years} years ago`;
 }

@@ -86,6 +86,15 @@ const Field NIGHT_FIELDS[] = {
   schema::intField("end", offsetof(Night, end), 1, 0, 23, "a whole hour 0-23"),
   schema::intField("brightness", offsetof(Night, brightness), 1, 8, 255, "a number from 8 to 255"),
 };
+bool githubRepoOk(const uint8_t *v) {
+  const char *s = reinterpret_cast<const char *>(v);
+  const char *slash = strchr(s, '/');
+  return slash && slash != s && slash[1] && !strchr(slash + 1, '/');
+}
+const Field GITHUB_REPO_FIELDS[] = {
+  schema::textField(nullptr, 0, 141, 3, ALNUM_ "-_./",
+                    "3-140 characters: owner/repository", githubRepoOk),
+};
 bool nightHoursDiffer(const uint8_t *g) {
   const Night *n = reinterpret_cast<const Night *>(g);
   return n->start != n->end;
@@ -100,6 +109,10 @@ const Field SETTINGS_FIELDS[] = {
   schema::intField("brightness", AT(brightness), 1, 8, 255, "a number from 8 to 255"),
   schema::textField("github_user", AT(githubUser), sizeof(Settings::githubUser), 0,
                     ALNUM_ "-", "0-39 characters: letters, digits and -"),
+  schema::textField("github_token", AT(githubToken), sizeof(Settings::githubToken), 0,
+                    ALNUM_ "_-", "0-254 characters: letters, digits, _ and -"),
+  schema::listField("github_repos", AT(githubRepos), AT(githubRepoCount), sizeof(Settings::githubRepos[0]),
+                    0, SETTINGS_GITHUB_REPO_MAX, GITHUB_REPO_FIELDS, 1, "0-5 repositories"),
   schema::textField("tz_name", AT(tzName), sizeof(Settings::tzName), 1,
                     ALNUM_ "/_+-", "1-64 characters: letters, digits and / _ + -"),
   schema::textField("tz_rule", AT(tzRule), sizeof(Settings::tzRule), 1,
@@ -127,11 +140,31 @@ const uint8_t SETTINGS_FIELD_COUNT = sizeof(SETTINGS_FIELDS) / sizeof(SETTINGS_F
 // ticker and stocks name the same first stock (spec stocks-and-coins §3.1).
 static_assert(sizeof(Settings::ticker) == sizeof(Stock::symbol), "ticker and the first stock are copied into each other");
 static void tickerFromStocks(Settings &s) { memcpy(s.ticker, s.stocks[0].symbol, sizeof(s.ticker)); }
+static bool sameGithubRepo(const char *a, const char *b) {
+  while (*a && *b) {
+    char x = *a++, y = *b++;
+    if (x >= 'A' && x <= 'Z') x += 'a' - 'A';
+    if (y >= 'A' && y <= 'Z') y += 'a' - 'A';
+    if (x != y) return false;
+  }
+  return *a == *b;
+}
+static bool githubReposDistinct(const Settings &s) {
+  for (uint8_t i = 0; i < s.githubRepoCount; i++)
+    for (uint8_t j = 0; j < i; j++)
+      if (sameGithubRepo(s.githubRepos[i], s.githubRepos[j])) return false;
+  return true;
+}
 
 void settingsLoad(const Settings &defaults, JsonVariantConst stored,
                   Settings &out, AddedKeys &added, JsonObject invalid) {
   schema::load(SETTINGS_FIELDS, SETTINGS_FIELD_COUNT, &defaults, stored, &out, sizeof(Settings),
                added, invalid);
+  if (!githubReposDistinct(out)) {
+    memcpy(out.githubRepos, defaults.githubRepos, sizeof(out.githubRepos));
+    out.githubRepoCount = defaults.githubRepoCount;
+    invalid["github_repos"] = "repositories must be distinct";
+  }
   JsonObjectConst obj = stored.as<JsonObjectConst>();
   bool stocksBad = false;
   for (JsonPair kv : invalid)
@@ -154,6 +187,10 @@ bool settingsMerge(const Settings &current, JsonVariantConst patch,
   if (!schema::merge(SETTINGS_FIELDS, SETTINGS_FIELD_COUNT, &current, patch, &out,
                      sizeof(Settings), errors))
     return false;
+  if (!githubReposDistinct(out)) {
+    errors["github_repos"] = "repositories must be distinct";
+    return false;
+  }
   JsonObjectConst obj = patch.as<JsonObjectConst>();
   if (!obj["stocks"].isNull()) tickerFromStocks(out);   // stocks win over ticker
   else if (!obj["ticker"].isNull()) memcpy(out.stocks[0].symbol, out.ticker, sizeof(out.ticker));

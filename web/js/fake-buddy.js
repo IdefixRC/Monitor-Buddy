@@ -37,7 +37,7 @@ export function fakeDevice(params) {
   const board = {
     answers: answers && !params.has("stalled"),
     fw: answers ? params.get("fw") || "1.2.0-rc1" : null,
-    cfg_v: params.get("keys") === "1.2.0" ? 1 : 2,
+    cfg_v: params.get("keys") === "1.2.0" ? 1 : 3,
     config: mergeConfig(DEFAULTS, { github_user: "octocat", tz_name: "Europe/Berlin", tz_rule: "CET-1CEST,M3.5.0,M10.5.0/3", lat: "48.1374", lon: "11.5755", stocks: [{ symbol: "AAPL", on: true }, { symbol: "MSFT", on: false }], coins: [{ pair: "BTC-USD", source: "coinbase", on: true }, { pair: "SOL-EUR", source: "finnhub", on: false }], pages: { coin: true } }),
     stored: true,
     added: [],
@@ -241,7 +241,7 @@ export function fakeDevice(params) {
     board.fw = params.get("newfw") || "1.2.0-rc1";
     knows = everything();
     board.added = (params.get("added") || "").split(",").filter(Boolean);
-    board.cfg_v = 2;
+    board.cfg_v = 3;
     await sleep(300);
   }
 

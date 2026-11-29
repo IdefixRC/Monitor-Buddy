@@ -19,7 +19,7 @@ enum MbCommand { MB_NONE, MB_INFO, MB_GET, MB_SET, MB_REBOOT, MB_DEFAULTS, MB_UN
 // sender can be told), NOTHING otherwise.
 class LineReader {
  public:
-  static const size_t CAPACITY = 2048;
+  static const size_t CAPACITY = 4096;
   enum Result { NOTHING, LINE, TOO_LONG };
 
   Result feed(char c);

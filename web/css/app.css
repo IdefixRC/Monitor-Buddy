@@ -1430,6 +1430,125 @@ select.input {
   border-color: var(--danger);
 }
 
+/* GitHub repository picker: chosen chips, then a filter and a scrolling list. */
+.repo-picker__head {
+  margin: 1rem 0 0.4rem;
+  font-weight: 600;
+}
+
+.repo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.85rem;
+  padding: 0;
+  list-style: none;
+}
+
+.repo-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: 100%;
+  padding: 0.15rem 0.2rem 0.15rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  font-weight: 500;
+}
+
+.repo-chip__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-chip__remove {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.repo-chip__remove:hover {
+  background: var(--card-2);
+}
+
+.repo-chip__remove:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.repo-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.repo-tools .input {
+  flex: 1 1 14rem;
+  width: auto;
+}
+
+/* Room around the rows so their focus outlines aren't clipped by the scroll box. */
+.repo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: 22rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  margin: 0 -6px;
+}
+
+/* flex: none, or the scroll box squeezes rows that wrap onto two lines. */
+.repo-row {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  row-gap: 0.15rem;
+}
+
+.repo-row__name {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-badge {
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.repo-row__meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.choice:has(input:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .creds {
   margin-top: 0.25rem;
 }
