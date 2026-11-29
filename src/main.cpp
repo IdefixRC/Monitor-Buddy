@@ -1086,10 +1086,12 @@ void drawPageDots() {
   if (pageCount == 0) return;
   int startX = SCREEN_W/2 - ((pageCount-1)*16)/2;
   for (uint8_t i = 0; i < pageCount; i++) {
+    const int x = currentApp == PAGE_FACE ? SCREEN_W - 8 : startX + i * 16;
+    const int y = currentApp == PAGE_FACE ? subDotY(i, pageCount, SCREEN_H) : SCREEN_H - 12;
     if (i == currentPageIdx)
-      gfx->fillCircle(startX+i*16, SCREEN_H-12, 3, FG);
+      gfx->fillCircle(x, y, 3, FG);
     else
-      gfx->drawCircle(startX+i*16, SCREEN_H-12, 2, rgb(90,90,90));
+      gfx->drawCircle(x, y, 2, rgb(90,90,90));
   }
   // Entry dots on the right edge on a page with several entries (spec D9):
   // filled = the stock shown, hollow = the others, like the page dots.

@@ -276,6 +276,8 @@ To change the Wi-Fi later, **press and hold anywhere on the touchscreen for abou
 | During night mode: swipe up / down              | Brighter / dimmer **night** level, saved on the board. The banner says `NIGHT 20%`. The daytime brightness can only be changed outside night hours. |
 | **Factory reset**: open the Wi-Fi setup page (hold the screen for 3 seconds) and press **erase** | Erases Wi-Fi, brightness and board settings. Restarts into Wi-Fi setup on its built-in values.    |
 
+Page indicators appear along the right edge of the face and along the bottom of other pages. The filled dot shows the current page.
+
 The board also has a **BOOT** button, next to **RESET**. Check the labels, because RESET just restarts the Buddy. BOOT only counts in a short window while the Buddy starts up, not while it is running. Unplug and plug back in, and as soon as the screen shows **CONNECTING** (or **WIFI SETUP**), press BOOT within 2 seconds:
 
 - **Hold 2 to 5 seconds**: opens the Wi-Fi setup hotspot.

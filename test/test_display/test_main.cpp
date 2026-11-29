@@ -67,6 +67,8 @@ static void test_sub_dot_y() {
   TEST_ASSERT_EQUAL(93, subDotY(1, 2, 172));
   TEST_ASSERT_EQUAL(58, subDotY(0, 5, 172));
   TEST_ASSERT_EQUAL(114, subDotY(4, 5, 172));
+  TEST_ASSERT_EQUAL(37, subDotY(0, 8, 172));
+  TEST_ASSERT_EQUAL(135, subDotY(7, 8, 172));
 }
 
 int main(int, char **) {

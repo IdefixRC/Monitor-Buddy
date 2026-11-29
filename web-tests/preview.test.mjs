@@ -1,7 +1,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { THEMES, themeColors, pageList, textWidth, moonPhase, moonLabel, PageCycle, HOLD_MS, CYCLE_MS, formatCount, followerTextSize, subDotY, formatCoinPrice, currencyOf, clickStep, coinPriceSize, usableCoins, drawCoin, drawStock, textPath, SHOWN_ORDER, GLYPHS, drawClock } from "../web/js/preview.js";
+import { THEMES, themeColors, pageList, textWidth, moonPhase, moonLabel, PageCycle, HOLD_MS, CYCLE_MS, formatCount, followerTextSize, subDotY, formatCoinPrice, currencyOf, clickStep, coinPriceSize, usableCoins, drawCoin, drawStock, textPath, SHOWN_ORDER, GLYPHS, drawClock, dots } from "../web/js/preview.js";
 import { previewPageFor, previewConfig, newFormState, DEFAULTS } from "../web/js/form.js";
 import { BASELINE_PATHS, PATHS_BY_CFG } from "../web/js/settings.js";
 
@@ -18,6 +18,18 @@ test("page list mirrors buildPageList", () => {
   assert.deepEqual(pageList({ github_user: "", stock_key: "", pages: { stock: true, github: true } }), ["stock", "github"]);
   assert.deepEqual(pageList({ pages: {} }), ["face"]);
   assert.deepEqual(pageList(undefined), ["face"]);
+});
+
+test("page dots move to the right edge only on the face", () => {
+  const face = dots(8, 0, true);
+  const other = dots(8, 3);
+  assert.equal((face.match(/<circle /g) || []).length, 8);
+  assert.match(face, /cx="312" cy="37" r="3" fill="#ffffff"/);
+  assert.match(face, /cx="312" cy="135" r="2" fill="none"/);
+  assert.equal((other.match(/cy="160"/g) || []).length, 8);
+  assert.match(other, /cx="152" cy="160" r="3" fill="#ffffff"/);
+  assert.match(other, /cx="104" cy="160" r="2" fill="none"/);
+  assert.match(dots(1, 0, true), /cx="312" cy="86" r="3"/);
 });
 
 test("five themes; Classic is all white; out-of-range falls back to Classic", () => {
