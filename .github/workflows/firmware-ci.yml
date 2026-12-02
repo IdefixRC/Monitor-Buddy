@@ -12,15 +12,22 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
+      # The `pioarduino` package is the Core the pioarduino VS Code extension
+      # installs, so CI runs what builders run. Upstream `platformio` is a
+      # different Core and hid issue #37. fresh-install.yml checks the newest
+      # Core weekly.
+      - name: Install pioarduino Core
+        id: core
+        run: |
+          pip install pioarduino
+          echo "version=$(pio --version | awk '{print $NF}')" >> "$GITHUB_OUTPUT"
+      # The Core version is in the key, so a new Core starts from a clean
+      # ~/.platformio, as a new builder's does.
       - uses: actions/cache@v6
         with:
-          path: |
-            ~/.platformio
-            ~/.cache/pip
-          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
-      - name: Install PlatformIO
-        run: pip install platformio
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}-core-${{ steps.core.outputs.version }}
       - name: Unit tests (PC)
         run: pio test -e native
       - name: Python tool tests
