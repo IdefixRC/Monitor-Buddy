@@ -1,0 +1,81 @@
+name: Fresh install check
+
+# Builds the firmware the way a new builder does today: no cache, the newest
+# pioarduino Core (the `pioarduino` package the pioarduino VS Code extension
+# installs), on Windows. It builds both the latest release's source ZIP, which
+# the README points to, and this branch, as a git clone would.
+#
+# The platform in platformio.ini is pinned, but a builder's Core is not. A new
+# Core can break the build with no commit here (issue #37), and then nothing
+# else runs CI. This check runs weekly so that shows up within a week.
+#
+# GitHub disables scheduled workflows in a public repository after 60 days
+# without activity, and emails first. Re-enable it under Actions if that
+# happens.
+
+on:
+  schedule:
+    - cron: "0 1 * * 1" # Mondays 01:00 UTC (09:00 in Singapore)
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/fresh-install.yml
+      - platformio.ini # a platform bump gets this build too
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.source }})
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # branch: the commit this run is for. On the weekly schedule that's
+        # main; on a pull request, the pull request.
+        source: [latest-release, branch]
+    env:
+      # esptool and PlatformIO print non-ASCII; the default Windows code page
+      # crashes on it.
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13" # the extension's own Python
+      - name: Install the newest pioarduino Core, as the VS Code extension does
+        run: python -m pip install --upgrade pioarduino
+      - name: Versions
+        run: |
+          pio --version
+          python --version
+
+      - name: Get the latest release's source ZIP
+        if: matrix.source == 'latest-release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view --repo "${{ github.repository }}" --json tagName --jq '"Latest release: " + .tagName'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          gh release download --repo "${{ github.repository }}" --pattern "Monitor-Buddy-*.zip" --dir dl
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $zip = @(Get-ChildItem dl -Filter "Monitor-Buddy-*.zip")
+          if ($zip.Count -ne 1) { Write-Error "expected one source ZIP, found $($zip.Count)"; exit 1 }
+          Expand-Archive -Path $zip[0].FullName -DestinationPath unpacked
+          "PROJECT=$env:GITHUB_WORKSPACE\unpacked\Monitor-Buddy" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/checkout@v7
+        if: matrix.source == 'branch'
+        with:
+          persist-credentials: false
+      - name: Use this branch
+        if: matrix.source == 'branch'
+        run: |
+          "PROJECT=$env:GITHUB_WORKSPACE" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Pinned platform
+        run: Select-String -Path "$env:PROJECT\platformio.ini" -Pattern '^platform\s*='
+      - name: Build, as a new builder would
+        run: pio run -d "$env:PROJECT" -e esp32-c6

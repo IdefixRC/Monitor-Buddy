@@ -53,9 +53,9 @@ jobs:
           fi
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - name: Install PlatformIO
-        run: pip install platformio
+          python-version: "3.13"
+      - name: Install pioarduino Core # the Core builders get, as in firmware-ci.yml
+        run: pip install pioarduino
       - name: Unit tests
         run: |
           pio test -e native
