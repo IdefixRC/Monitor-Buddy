@@ -1,6 +1,6 @@
 # Monitor-Buddy
 
-[![Version](https://img.shields.io/badge/version-1.3.0-4361ee)](https://github.com/IdefixRC/Monitor-Buddy/releases)
+[![Version](https://img.shields.io/badge/version-1.3.1-4361ee)](https://github.com/IdefixRC/Monitor-Buddy/releases)
 [![Platform](https://img.shields.io/badge/platform-ESP32--C6-2ec27e?logo=espressif)](https://www.espressif.com/en/products/socs/esp32-c6)
 [![Arduino](https://img.shields.io/badge/framework-Arduino-00979d?logo=arduino)](https://www.arduino.cc/)
 [![License](https://img.shields.io/badge/license-MIT-6c757d)](LICENSE)
