@@ -101,6 +101,7 @@
 #include <LittleFS.h>
 #include <AyresWiFiManager.h>
 #include <esp_mac.h>
+#include <hal/usb_serial_jtag_ll.h>
 #include "settings.h"
 #include "nightmode.h"
 #include "protocol.h"
@@ -3034,6 +3035,25 @@ void calibrateNeutral() {
   filteredAx = restAx;  filteredAy = restAy;
 }
 
+// Arduino core 3.3.13 broke USB serial input after a reset
+// (espressif/arduino-esp32#13137). HWCDC::begin() now clears the "packet
+// received" flag, so a packet the host sent between the reset and begin()
+// stays in the 64-byte RX FIFO unread. Until that FIFO is read, the
+// peripheral refuses every later packet: the board keeps printing but never
+// sees input again until a replug. The web flasher writes INFO right after
+// its post-flash reset, inside that window. Read and drop such a packet once,
+// right after begin(); the host asks again. Returns the bytes dropped.
+// Remove once the pinned core has the upstream fix.
+static uint32_t drainStaleUsbRx() {
+  static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+  uint8_t junk[64];
+  uint32_t n = 0;
+  portENTER_CRITICAL(&mux);
+  if (usb_serial_jtag_ll_rxfifo_data_available()) n = usb_serial_jtag_ll_read_rxfifo(junk, sizeof junk);
+  portEXIT_CRITICAL(&mux);
+  return n;
+}
+
 // ── Arduino entry points ──────────────────────────────────
 
 void setup() {
@@ -3051,8 +3071,10 @@ void setup() {
   // touch ignored) until the next reset. With no wait, output nobody reads
   // is simply dropped.
   Serial.setTxTimeoutMs(0);
+  const uint32_t staleRx = drainStaleUsbRx();
   delay(150);
   Serial.println("ESP32-C6 Monitor-Buddy " FW_VERSION " starting");
+  if (staleRx) Serial.printf("USB: dropped %u bytes sent before the serial port was ready\n", (unsigned)staleRx);
   netMutex = xSemaphoreCreateMutex();
   if (!netMutex) Serial.println("ERROR: no memory for netMutex - network pages disabled");
 
