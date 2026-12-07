@@ -54,7 +54,7 @@ export const SCHEMA = Object.freeze([
     { name: "end", kind: "int", min: 0, max: 23, error: "a whole hour 0-23" },
     { name: "brightness", kind: "int", min: 8, max: 255, error: "a number from 8 to 255" },
   ] },
-  { name: "pages", kind: "group", children: ["face", "clock", "date", "weather", "moon", "stock", "github", "coin"]
+  { name: "pages", kind: "group", children: ["face", "clock", "date", "weather", "moon", "stock", "github", "coin", "xmas"]
     .map((name) => ({ name, kind: "bool", error: MSG_PAGE })) },
 ]);
 
@@ -281,14 +281,16 @@ export const BASELINE_PATHS = Object.freeze(["mount", "theme", "github_user", "t
   "pages.weather", "pages.moon", "pages.stock", "pages.github"]);
 
 // What each settings format (releases.json "cfg_v", CONFIG_VERSION) knows.
-// An entry is frozen once a final release with that cfg_v exists; until 1.3
-// is released, entry 2 may still grow (spec stocks-and-coins §9).
+// An entry is frozen once a final release with that cfg_v exists; entry 2 is
+// frozen (1.3.0); entry 3 may grow until 1.4.0 is released.
+const PATHS_CFG_2 = Object.freeze([...BASELINE_PATHS, "stocks", "stocks.symbol", "stocks.on",
+  "coins", "coins.pair", "coins.source", "coins.on", "pages.coin",
+  "clock_format", "night.enabled", "night.start", "night.end", "night.brightness",
+  "brightness"]);
 export const PATHS_BY_CFG = Object.freeze({
   1: BASELINE_PATHS,
-  2: Object.freeze([...BASELINE_PATHS, "stocks", "stocks.symbol", "stocks.on",
-    "coins", "coins.pair", "coins.source", "coins.on", "pages.coin",
-    "clock_format", "night.enabled", "night.start", "night.end", "night.brightness",
-    "brightness"]),
+  2: PATHS_CFG_2,
+  3: Object.freeze([...PATHS_CFG_2, "pages.xmas"]),
 });
 const KNOWN_CFG = Object.keys(PATHS_BY_CFG).map(Number).sort((a, b) => a - b);
 

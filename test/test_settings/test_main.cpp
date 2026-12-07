@@ -92,7 +92,7 @@ static void test_load_applies_every_key() {
     "\"clock_format\":\"12h\",\"temp_unit\":\"fahrenheit\",\"wind_unit\":\"mph\","
     "\"night\":{\"enabled\":true,\"start\":22,\"end\":6,\"brightness\":40},"
     "\"pages\":{\"face\":true,\"clock\":false,\"date\":true,\"weather\":true,"
-    "\"moon\":false,\"stock\":true,\"github\":true,\"coin\":true}}");
+    "\"moon\":false,\"stock\":true,\"github\":true,\"coin\":true,\"xmas\":true}}");
   Settings out; AddedKeys added; JsonDocument inv;
   settingsLoad(makeDefaults(), file.as<JsonVariantConst>(), out, added, inv.to<JsonObject>());
   TEST_ASSERT_EQUAL(MOUNT_RIGHT, out.mount);

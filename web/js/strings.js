@@ -33,6 +33,7 @@ export const S = {
     stock: "Stock",
     github: "GitHub",
     coin: "Coin",
+    xmas: "Christmas",
   },
   previewSample: "sample values",
 

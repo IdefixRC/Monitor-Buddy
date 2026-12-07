@@ -7,7 +7,7 @@
 #include <stddef.h>
 
 const char *const SETTINGS_PAGE_KEYS[SETTINGS_PAGE_COUNT] = {
-  "face", "clock", "date", "weather", "moon", "stock", "github", "coin"};
+  "face", "clock", "date", "weather", "moon", "stock", "github", "coin", "xmas"};
 
 bool tzRuleFromOffset(float hours, char *out, size_t outLen) {
   if (!(hours >= -12.0f && hours <= 14.0f)) return false;
@@ -52,6 +52,7 @@ const Field PAGE_FIELDS[SETTINGS_PAGE_COUNT] = {
   schema::boolField(SETTINGS_PAGE_KEYS[5], 5 * sizeof(bool), MSG_PAGE),
   schema::boolField(SETTINGS_PAGE_KEYS[6], 6 * sizeof(bool), MSG_PAGE),
   schema::boolField(SETTINGS_PAGE_KEYS[7], 7 * sizeof(bool), MSG_PAGE),
+  schema::boolField(SETTINGS_PAGE_KEYS[8], 8 * sizeof(bool), MSG_PAGE),
 };
 
 const char *const MSG_SLOTS = "1-5 entries; the first is always on";

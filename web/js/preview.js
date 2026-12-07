@@ -61,7 +61,7 @@ export function themeColors(n) {
 }
 
 // PAGE_SHOW_ORDER in src/main.cpp. KEEP IN SYNC.
-export const SHOWN_ORDER = ["face", "clock", "date", "weather", "moon", "stock", "coin", "github"];
+export const SHOWN_ORDER = ["face", "xmas", "clock", "date", "weather", "moon", "stock", "coin", "github"];
 
 // The coins that are on, in slot order, each with its slot. A Finnhub coin needs
 // the key on the Buddy, but the preview shows it anyway (see pageList).

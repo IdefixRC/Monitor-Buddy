@@ -637,7 +637,7 @@ bool bsp_touch_get_coordinates(uint16_t *outX, uint16_t *outY) {
 
 static const int SCREEN_W         = 320;
 static const int SCREEN_H         = 172;
-static const uint8_t APP_COUNT    = 8;   // total number of pages defined
+static const uint8_t APP_COUNT    = 9;   // total number of pages defined
 
 // Page identifiers, in fixed display order. These index the render switch in
 // loop(); which are actually shown is decided by settings.pages.
@@ -649,6 +649,7 @@ static constexpr uint8_t PAGE_MOON    = 4;
 static constexpr uint8_t PAGE_STOCK   = 5;
 static constexpr uint8_t PAGE_GITHUB  = 6;
 static constexpr uint8_t PAGE_COIN    = 7;
+static constexpr uint8_t PAGE_XMAS    = 8;
 
 // -- Face expressions (ported from DESKBUDDY-1.0, Edison Science Corner) --
 // 9 moods, cycled by single-tapping the face page. A fast spin of the board
@@ -687,7 +688,7 @@ bool settingsStored = false;   // /config.json was readable at boot, or a self-s
 
 static_assert(PAGE_FACE == 0 && PAGE_CLOCK == 1 && PAGE_DATE == 2 &&
               PAGE_WEATHER == 3 && PAGE_MOON == 4 && PAGE_STOCK == 5 &&
-              PAGE_GITHUB == 6 && PAGE_COIN == 7, "settings.pages[] is indexed by PAGE_* ids");
+              PAGE_GITHUB == 6 && PAGE_COIN == 7 && PAGE_XMAS == 8, "settings.pages[] is indexed by PAGE_* ids");
 static_assert(SETTINGS_PAGE_COUNT == APP_COUNT,
               "settings.pages[] needs one entry per page");
 
@@ -1133,7 +1134,7 @@ void drawBootMessage(const char *l1, const char *l2, const char *l3) {
 
 // The order pages are shown in, separate from their storage index (the coin
 // page joins after the stock page in phase 2).
-static const uint8_t PAGE_SHOW_ORDER[] = {PAGE_FACE, PAGE_CLOCK, PAGE_DATE, PAGE_WEATHER,
+static const uint8_t PAGE_SHOW_ORDER[] = {PAGE_FACE, PAGE_XMAS, PAGE_CLOCK, PAGE_DATE, PAGE_WEATHER,
                                           PAGE_MOON, PAGE_STOCK, PAGE_COIN, PAGE_GITHUB};
 static_assert(sizeof(PAGE_SHOW_ORDER) == SETTINGS_PAGE_COUNT, "every page has a place in the order");
 
@@ -1145,6 +1146,7 @@ void buildPageList() {
   for (uint8_t n = 0; n < SETTINGS_PAGE_COUNT; n++) {
     const uint8_t i = PAGE_SHOW_ORDER[n];
     if (!settings.pages[i]) continue;
+    if (i == PAGE_XMAS) continue;                           // Task 5 adds the date rule that lists it
     if (i == PAGE_COIN && !coinConfigured()) continue;      // nothing to show hides the page
     if (i == PAGE_GITHUB && !githubConfigured()) continue;  // "" hides the page
     if (i == PAGE_STOCK && !stockConfigured()) continue;    // no key hides the page
@@ -2371,7 +2373,7 @@ Settings defaultsFromConfig() {
   d.tempUnit = TEMP[0] == 'f' ? TEMP_FAHRENHEIT : TEMP_CELSIUS;
   d.windUnit = strcmp(WIND, "mph") == 0 ? WIND_MPH : WIND_KMH;
   const bool pages[SETTINGS_PAGE_COUNT] = {SHOW_FACE, SHOW_CLOCK, SHOW_DATE,
-      SHOW_WEATHER, SHOW_MOON, SHOW_STOCK, SHOW_GITHUB, true};
+      SHOW_WEATHER, SHOW_MOON, SHOW_STOCK, SHOW_GITHUB, true, false};
   memcpy(d.pages, pages, sizeof(pages));
   return d;
 }
@@ -3267,6 +3269,7 @@ void loop() {
     case 5: drawStock();      break;
     case 6: drawGithub();     break;  // PAGE_GITHUB
     case 7: drawCoin();       break;  // PAGE_COIN
+    case 8: drawFace(tx, ty); break;  // PAGE_XMAS, drawn in Task 5
     default: drawFace(tx, ty); break;
   }
   // Brightness or auto-advance feedback banner — shown briefly after a gesture.

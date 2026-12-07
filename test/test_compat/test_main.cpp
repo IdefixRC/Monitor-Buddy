@@ -54,12 +54,13 @@ static void test_k1_k2_a_1_2_0_file_loads_and_gains_stocks() {
   AddedKeys added;
   JsonDocument inv;
   settingsLoad(defaults, doc.as<JsonVariantConst>(), out, added, inv.to<JsonObject>());
-  TEST_ASSERT_EQUAL(5, added.count);   // #24 adds brightness, clock_format and night on purpose
+  TEST_ASSERT_EQUAL(6, added.count);   // #24 adds brightness, clock_format and night; format 3 adds pages.xmas, on purpose
   TEST_ASSERT_TRUE(added.has("brightness"));
   TEST_ASSERT_TRUE(added.has("clock_format"));
   TEST_ASSERT_TRUE(added.has("night"));
   TEST_ASSERT_TRUE(added.has("coins"));
   TEST_ASSERT_TRUE(added.has("pages.coin"));
+  TEST_ASSERT_TRUE(added.has("pages.xmas"));
   TEST_ASSERT_EQUAL(0, inv.size());
   TEST_ASSERT_EQUAL_STRING(readFixture("config-1.3-from-1.2.json").c_str(), dumpNew(out).c_str());
 }

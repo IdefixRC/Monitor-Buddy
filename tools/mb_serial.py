@@ -322,7 +322,7 @@ def expected_keys(version):
     return keys
 
 
-PAGE_KEYS = ["face", "clock", "date", "weather", "moon", "stock", "github", "coin"]
+PAGE_KEYS = ["face", "clock", "date", "weather", "moon", "stock", "github", "coin", "xmas"]
 
 
 def redact(obj):
@@ -445,7 +445,7 @@ def selftest(port):
     check("GET ok with every key", got.get("ok") is True and set(original) == keys, got)
     check("INFO cfg_v matches GET v", info.get("cfg_v") == got.get("v"), (info.get("cfg_v"), got.get("v")))
     check("GET echoes cmd and id", got.get("cmd") == "GET" and got.get("id") == rid, got)
-    check("GET pages", len(original.get("pages", {})) == (8 if original.get("v", 1) >= 2 else 7), original.get("pages"))
+    check("GET pages", len(original.get("pages", {})) == {1: 7, 2: 8}.get(original.get("v", 1), 9), original.get("pages"))
     check("GET has a stored flag", isinstance(got.get("stored"), bool), got.get("stored"))
     was_stored = got.get("stored") is True
     if not original:
