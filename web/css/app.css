@@ -2117,18 +2117,39 @@ select.input {
 }
 
 /* ── Christmas (body.season-christmas, season.js) ─────────── */
-/* The hat sits on the Buddy's case (the holder), never on an eye. */
+/* The hat sits on the Buddy's case (the holder), never on an eye. Two layers: the
+   crown and the tip (::before) hang behind the case, only the brim (::after) is in front.
+   Sizes are % of the case's width; top uses margin-top, because a % margin follows the width. */
+.season-christmas .guide__buddy,
+.season-christmas .top__inner { isolation: isolate; }
 .season-christmas .guide__face::before,
-.season-christmas .logo::before {
+.season-christmas .guide__face::after,
+.season-christmas .logo::before,
+.season-christmas .logo::after {
   content: "";
   position: absolute;
+  top: 0;
+  aspect-ratio: 1;
   pointer-events: none;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 110'%3E%3Cpath d='M40 66 C38 40 52 14 76 12 C96 10 112 30 112 66 Z' fill='%23d62a2f'/%3E%3Cpath d='M58 22 C70 15 86 16 95 28 C84 23 70 24 60 32 Z' fill='%23e8453c'/%3E%3Cpath d='M76 12 C50 8 26 24 16 62 C14 72 24 76 27 68 C32 44 48 30 68 30 Z' fill='%23b81d22'/%3E%3Crect x='34' y='58' width='84' height='26' rx='13' fill='%23f4f4f4'/%3E%3Crect x='38' y='75' width='76' height='8' rx='4' fill='%23dadada'/%3E%3Ccircle cx='18' cy='80' r='12' fill='%23f4f4f4'/%3E%3Ccircle cx='15' cy='85' r='5' fill='%23dadada'/%3E%3C/svg%3E") no-repeat center / contain;
-  transform: rotate(-26deg);
+  transform: rotate(-6deg);
+  transform-origin: 50% 75%;
+}
+.season-christmas .guide__face::before,
+.season-christmas .logo::before {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Cpath d='M34 78 C32 46 56 18 88 16 C114 14 128 44 126 78 Z' fill='%23e53b30'/%3E%3Cpath d='M88 16 C60 10 34 30 26 70 C22 90 22 108 24 118 L36 116 C34 96 36 70 46 54 C54 42 64 36 78 34 Z' fill='%23c9302a'/%3E%3Cpath d='M74 30 C86 20 104 22 114 36 C102 30 88 30 78 38 Z' fill='%23f56a5c'/%3E%3Ccircle cx='30' cy='122' r='13' fill='%23fafafa'/%3E%3Ccircle cx='27' cy='126' r='5.5' fill='%23e2e2e2'/%3E%3C/svg%3E") no-repeat center / contain;
+  z-index: -1;
+}
+.season-christmas .guide__face::after,
+.season-christmas .logo::after {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 140 140'%3E%3Crect x='26' y='70' width='108' height='26' rx='13' fill='%23fafafa'/%3E%3Crect x='30' y='86' width='100' height='9' rx='4.5' fill='%23e2e2e2'/%3E%3C/svg%3E") no-repeat center / contain;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
   z-index: 2;
 }
-.season-christmas .guide__face::before { width: 54%; aspect-ratio: 120 / 110; left: -24%; top: -30%; }
-.season-christmas .logo::before { width: 86%; aspect-ratio: 120 / 110; left: -40%; top: -44%; }
+.season-christmas .guide__face::before,
+.season-christmas .guide__face::after { width: 44.7%; left: -12.1%; margin-top: -22.4%; }
+.season-christmas .logo::before,
+.season-christmas .logo::after { width: 64%; left: -18%; margin-top: -30%; }
+.season-christmas .logo::after { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
 
 .guide { position: relative; }
 .guide > :not(.snowfall) { position: relative; z-index: 1; }
@@ -2171,4 +2192,8 @@ select.input {
 
 .night .switch-row:first-child {
   margin-top: 0.6rem;
+}
+/* On a narrow screen the guide sits close under the header: make room for the hat. */
+@media (max-width: 40rem) {
+  .season-christmas .guide { padding-top: 1.25rem; }
 }
