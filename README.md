@@ -33,7 +33,7 @@ It is also genuinely useful when you swipe past the face:
 - **Coins**: up to five crypto pairs in your currency, from Coinbase (no account needed, with a 24-hour chart) or Finnhub. Tap to go to the next one.
 - **Night mode**: dims the screen between two hours and gives the face a sleepy look
 - **GitHub stats** for your username
-- **Christmas countdown** (optional, from 1.4.0): from 1 to 25 December, a new pixel icon each day with the days left, Santa on Christmas Eve and a tree on Christmas Day. It shows between the face and the clock, by your Buddy's own date, and puts itself away on the 26th
+- **Christmas countdown** (optional, from 1.4.0): from 1 to 25 December, a new pixel icon each day with the days left, Santa on Christmas Eve and a tree on Christmas Day. It shows between the face and the clock, by your Buddy's own date (so it needs Wi-Fi to know the date), and puts itself away on the 26th
 - **5 colour themes**, from plain white-on-black to a green-up / red-down semantic theme
 - **Toggle any page on or off** so your Buddy only shows what you care about
 - **Left or right side** of your monitor: one setting turns the screen, touch and eye movement around for a right-side mount
