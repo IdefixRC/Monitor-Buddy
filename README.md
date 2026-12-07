@@ -330,4 +330,6 @@ Contributors:
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+The firmware, web flasher and tools in this repository are MIT. See [LICENSE](LICENSE).
+
+The 3D-printed holder is not in this repository. It's on [MakerWorld](https://makerworld.com/en/models/3241960-monitor-buddy) under the MakerWorld Exclusive License, which doesn't allow commercial use or sharing it outside MakerWorld.
