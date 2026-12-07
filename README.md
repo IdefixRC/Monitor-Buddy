@@ -9,6 +9,8 @@
 
 ![Monitor-Buddy mounted on a monitor](docs/images/hero.jpg)
 
+> **Every December, Monitor Buddy counts down to Christmas with you.** From firmware 1.4.0 there's an optional countdown page: a new little pixel icon each day from the 1st, Santa on Christmas Eve and a tree on the day itself. Switch it on under **Seasonal** in the [web flasher](https://monitor-buddy.com/). It's off by default, and your Buddy puts it away again on the 26th, until next year.
+
 ---
 
 ## 1. Meet Monitor-Buddy
@@ -31,6 +33,7 @@ It is also genuinely useful when you swipe past the face:
 - **Coins**: up to five crypto pairs in your currency, from Coinbase (no account needed, with a 24-hour chart) or Finnhub. Tap to go to the next one.
 - **Night mode**: dims the screen between two hours and gives the face a sleepy look
 - **GitHub stats** for your username
+- **Christmas countdown** (optional, from 1.4.0): from 1 to 25 December, a new pixel icon each day with the days left, Santa on Christmas Eve and a tree on Christmas Day. It shows between the face and the clock, by your Buddy's own date, and puts itself away on the 26th
 - **5 colour themes**, from plain white-on-black to a green-up / red-down semantic theme
 - **Toggle any page on or off** so your Buddy only shows what you care about
 - **Left or right side** of your monitor: one setting turns the screen, touch and eye movement around for a right-side mount
@@ -118,6 +121,7 @@ You need **Chrome or Edge on a computer** (Windows, macOS, Linux or ChromeOS). T
 - **Coins:** in the **Coins** box, choose Coinbase (no account needed, with a 24-hour chart) or Finnhub (uses the same key, no chart), then the coin, then the currency. Only pairs that exist on that source are offered. **More coins** holds four more.
 - **Clock and night mode:** the **Clock** box has the 24 or 12-hour choice. Open **Night mode** to pick the hours and the night brightness.
 - **Brightness:** the day slider is in **Look and pages**.
+- **Seasonal:** below the page switches, **Christmas countdown** turns on the December page (firmware 1.4.0 or newer). You can switch it on or off any time of year; the Buddy only shows it from 1 to 25 December.
 
 Your settings go straight to the Buddy. The page stores nothing in your browser, and the only requests that leave your computer are the coin lists (Coinbase, and Finnhub if you entered a key), the city search (Open-Meteo) and the **Check** buttons, which ask Finnhub, Coinbase and GitHub whether your key, coins and username work.
 
