@@ -114,6 +114,7 @@ static void test_load_applies_every_key() {
   TEST_ASSERT_FALSE(out.pages[1]);
   TEST_ASSERT_FALSE(out.pages[4]);
   TEST_ASSERT_TRUE(out.pages[5]);
+  TEST_ASSERT_TRUE(out.pages[8]);
   TEST_ASSERT_EQUAL(0, added.count);
   TEST_ASSERT_EQUAL(0, inv.size());
 }
