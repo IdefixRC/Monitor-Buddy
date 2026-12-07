@@ -11,6 +11,8 @@
 import { createFace, bitmapPath, BITMAPS, SCREEN_W, SCREEN_H } from "./face.js";
 import { S } from "./strings.js";
 import { coinPriceKey } from "./coins.js";
+import { xmasState, xmasPixel, xmasBob, xmasSnow, XMAS_SNOW_COUNT, XMAS_ICON_SIZE } from "./xmas.js";
+import { XMAS_ICONS } from "./xmas-art.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const FG = "#ffffff";
@@ -61,7 +63,11 @@ export function themeColors(n) {
 }
 
 // PAGE_SHOW_ORDER in src/main.cpp. KEEP IN SYNC.
-export const SHOWN_ORDER = ["face", "clock", "date", "weather", "moon", "stock", "coin", "github"];
+export const SHOWN_ORDER = ["face", "xmas", "clock", "date", "weather", "moon", "stock", "coin", "github"];
+
+// Pages that only show in a season: the form lists their switch in its own
+// Seasonal section, not in the Pages grid, and "all pages off" ignores them.
+export const SEASONAL_PAGES = ["xmas"];
 
 // The coins that are on, in slot order, each with its slot. A Finnhub coin needs
 // the key on the Buddy, but the preview shows it anyway (see pageList).
@@ -143,6 +149,37 @@ const rrect = (x, y, w, h, r, color) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`;
 
 // ── Pages ─────────────────────────────────────────────────
+
+// drawXmas in src/main.cpp. Outside 1-25 December the preview shows a sample
+// day (20 December) so the page can still be seen.
+export function drawXmas(c, date, ms) {
+  let st = xmasState(true, date.getMonth() + 1, date.getDate());
+  if (st.kind === "hidden") st = xmasState(true, 12, 20);
+  let s = "";
+  for (let i = 0; i < XMAS_SNOW_COUNT; i++) {
+    const p = xmasSnow(i, ms);
+    s += `<rect x="${p.x}" y="${p.y}" width="2" height="2" fill="#9696a5"/>`;
+  }
+  const ic = XMAS_ICONS[st.icon];
+  const S6 = 6, ox = 18, oy = 30 + xmasBob(ic, ms) * S6;
+  let px = "";
+  for (let y = 0; y < XMAS_ICON_SIZE; y++) {
+    for (let x = 0; x < XMAS_ICON_SIZE; x++) {
+      const col = xmasPixel(ic, x, y, ms);
+      if (col >= 0) px += `<rect x="${ox + x * S6}" y="${oy + y * S6}" width="${S6}" height="${S6}" fill="#${col.toString(16).padStart(6, "0")}"/>`;
+    }
+  }
+  s += `<g shape-rendering="crispEdges">${px}</g>`;
+  const red = "#e0262b", green = "#2fbf55", gold = "#ffd23f";
+  if (st.kind === "countdown") {
+    s += txt(String(st.daysLeft), 132, 18, 8, red) + txt("DAYS TILL", 132, 86, 3, FG) + txt("CHRISTMAS", 132, 114, 3, green);
+  } else if (st.kind === "eve") {
+    s += txt("CHRISTMAS", 132, 44, 3, red) + txt("EVE", 132, 78, 6, green);
+  } else {
+    s += txt("MERRY", 132, 40, 5, gold) + txt("CHRISTMAS", 132, 92, 3, green);
+  }
+  return s;
+}
 
 // drawPageDots.
 function dots(count, index) {
@@ -684,6 +721,7 @@ export function createPreview(container) {
         : key === "moon" ? drawMoon(c, now)
         : key === "stock" ? drawStock(c, config, live, entry)
         : key === "coin" ? (coinEntry ? drawCoin(c, coinEntry, live) : "")
+        : key === "xmas" ? drawXmas(c, now, performance.now())
         : drawGithub(c, live);
     }
     dotLayer.innerHTML = dots(cycle.pages.length, cycle.index);
@@ -708,7 +746,17 @@ export function createPreview(container) {
       || (key === "github" && !isNum(live.followers))
       || (key === "coin" && coinEntry && !coinIsLive(coinEntry, live));
     if (sample) text += ` (${S.previewSample})`;
+    if (key === "xmas" && !(now.getMonth() === 11 && now.getDate() >= 1 && now.getDate() <= 25)) text += ` (${S.previewXmasSample})`;
     caption.textContent = text;
+    syncXmasTimer();
+  }
+
+  // The Christmas page's snow and lights move every 100 ms.
+  let xmasTimer = 0;
+  function syncXmasTimer() {
+    const want = cycle.page === "xmas" && !reduced();
+    if (want && !xmasTimer) xmasTimer = setInterval(() => { if (cycle.page === "xmas") draw(); }, 100);
+    else if (!want && xmasTimer) { clearInterval(xmasTimer); xmasTimer = 0; }
   }
 
   function syncPause() {
@@ -768,6 +816,7 @@ export function createPreview(container) {
     destroy() {
       cycle.destroy();
       clearInterval(tick);
+      clearInterval(xmasTimer);
       if (face) face.destroy();
       if (mq) mq.removeEventListener("change", onMotion);
       button.removeEventListener("click", next);

@@ -32,7 +32,7 @@ test("KEYS are the firmware's keys in the firmware's order", () => {
 });
 
 test("PAGE_KEYS are the firmware's pages in order", () => {
-  assert.deepEqual(PAGE_KEYS, ["face", "clock", "date", "weather", "moon", "stock", "github", "coin"]);
+  assert.deepEqual(PAGE_KEYS, ["face", "clock", "date", "weather", "moon", "stock", "github", "coin", "xmas"]);
 });
 
 // -- validateConfig: whole object -----------------------------------------
@@ -371,10 +371,16 @@ test("PATHS_BY_CFG: 1 is the frozen baseline, 2 adds the stocks", () => {
   assert.ok(Object.isFrozen(PATHS_BY_CFG) && Object.isFrozen(PATHS_BY_CFG[2]));
 });
 
+test("PATHS_BY_CFG: 3 is entry 2 plus the Christmas page", () => {
+  assert.deepEqual([...PATHS_BY_CFG[3]], [...PATHS_BY_CFG[2], "pages.xmas"]);
+  assert.ok(Object.isFrozen(PATHS_BY_CFG[3]));
+});
+
 test("pathsForCfg picks the highest known format at or below", () => {
   assert.equal(pathsForCfg(1), BASELINE_PATHS);
   assert.equal(pathsForCfg(2), PATHS_BY_CFG[2]);
-  assert.equal(pathsForCfg(9), PATHS_BY_CFG[2]);
+  assert.equal(pathsForCfg(3), PATHS_BY_CFG[3]);
+  assert.equal(pathsForCfg(9), PATHS_BY_CFG[3]);
   assert.equal(pathsForCfg(undefined), BASELINE_PATHS);
 });
 

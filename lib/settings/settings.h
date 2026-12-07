@@ -8,9 +8,9 @@
 #include <stdint.h>
 #include "schema.h"
 
-static const int CONFIG_VERSION = 2;
-static const uint8_t SETTINGS_PAGE_COUNT = 8;
-// Index order matches the PAGE_* ids in main.cpp (face = 0 ... github = 6, coin = 7).
+static const int CONFIG_VERSION = 3;
+static const uint8_t SETTINGS_PAGE_COUNT = 9;
+// Index order matches the PAGE_* ids in main.cpp (face = 0 ... github = 6, coin = 7, xmas = 8).
 extern const char *const SETTINGS_PAGE_KEYS[SETTINGS_PAGE_COUNT];
 
 static const uint8_t SETTINGS_STOCK_MAX = 5;

@@ -14,7 +14,7 @@ import { checkStock, checkGithub, checkCoin } from "./checks.js";
 import { loadCoinList, searchCoins, quotesFor, defaultQuote, splitPair, coinPriceKey } from "./coins.js";
 import { createFace } from "./face.js";
 import { seasonFrom } from "./season.js";
-import { createPreview, THEMES, SHOWN_ORDER, formatCoinPrice } from "./preview.js";
+import { createPreview, THEMES, SHOWN_ORDER, SEASONAL_PAGES, formatCoinPrice } from "./preview.js";
 import {
   DEFAULTS, FLOWS, newFormState, formToRequest, badgesFor, helpFor, wifiChoices, formErrors,
   fieldMessage, fromBoard, redactLog, stockMessage, githubMessage, addsSettings,
@@ -1239,9 +1239,9 @@ function showForm({ say: message = "", tone = "", focus, moved = 0 } = {}) {
     // 4. Pages.
     // Every switch is built; the refresher hides or greys each one for the
     // firmware the form is for, so the version picker can bring one in.
-    const pageRows = SHOWN_ORDER.map((p) => {
+    const makePageRow = (p, label) => {
       const row = switchRow({
-        label: S.pageNames[p], checked: !!(f.config.pages && f.config.pages[p]), badgeKey: `pages.${p}`, errorKey: `pages.${p}`,
+        label, checked: !!(f.config.pages && f.config.pages[p]), badgeKey: `pages.${p}`, errorKey: `pages.${p}`,
         set: (v) => { f.config.pages = { ...f.config.pages, [p]: v }; },
       });
       // Greyed (only a newer release has the page): which release.
@@ -1249,7 +1249,14 @@ function showForm({ say: message = "", tone = "", focus, moved = 0 } = {}) {
       row.input.setAttribute("aria-describedby", [row.input.getAttribute("aria-describedby"), newer.id].filter(Boolean).join(" "));
       row.el.append(newer);
       return { p, newer, ...row };
-    });
+    };
+    // The Pages grid holds the always-on pages; seasonal ones get their own section below it.
+    const pageRows = SHOWN_ORDER.filter((p) => !SEASONAL_PAGES.includes(p)).map((p) => makePageRow(p, S.pageNames[p]));
+    const xmasRow = makePageRow("xmas", S.form.xmasLabel);
+    const seasonalBlock = h("fieldset", { class: "field seasonal" },
+      h("legend", { class: "section__legend" }, h("h3", { class: "section__title section__title--sub" }, S.form.seasonal)),
+      xmasRow.el,
+      h("p", { class: "field__hint" }, S.form.xmasNote));
     const allOff = note(S.form.allOff, "note--info");
     const stockHidden = note(S.form.stockHidden, "note--info");
     const githubHidden = note(S.form.githubHidden, "note--info");
@@ -1260,9 +1267,9 @@ function showForm({ say: message = "", tone = "", focus, moved = 0 } = {}) {
         h("legend", { class: "section__legend" }, head(h("h3", { class: "section__title section__title--sub" }, S.form.pages), S.form.pages, "pages", "pages")),
         h("div", { class: "pages__grid" }, pageRows.map((r) => r.el)),
         errorSlot("pages", [])),
-      allOff, stockHidden, githubHidden);
+      allOff, stockHidden, githubHidden, seasonalBlock);
     refreshers.push(() => {
-      for (const { p, el, input, newer } of pageRows) {
+      for (const { p, el, input, newer } of [...pageRows, xmasRow]) {
         const st = fieldState(f, `pages.${p}`);
         el.hidden = st === "hidden";
         input.disabled = st === "greyed";
@@ -1270,6 +1277,7 @@ function showForm({ say: message = "", tone = "", focus, moved = 0 } = {}) {
         newer.hidden = !release;
         newer.textContent = release ? newerNote(release.version) : "";
       }
+      seasonalBlock.hidden = fieldState(f, "pages.xmas") === "hidden";
       const pages = f.config.pages || {};
       // A page counts when it is on and the firmware has it; the coin page also
       // needs a coin to show and the stock page a Finnhub key (the Buddy hides
@@ -1277,7 +1285,7 @@ function showForm({ say: message = "", tone = "", focus, moved = 0 } = {}) {
       const coinToShow = fieldState(f, "coins") === "on" && f.coinSlots.some((s, i) => (i === 0 || s.on) && s.pair);
       const shows = (p) => pages[p] && fieldState(f, `pages.${p}`) === "on"
         && (p !== "coin" || coinToShow) && (p !== "stock" || !!f.config.stock_key);
-      allOff.hidden = PAGE_KEYS.some(shows);
+      allOff.hidden = PAGE_KEYS.filter((p) => !SEASONAL_PAGES.includes(p)).some(shows);
       stockHidden.hidden = !(pages.stock && !f.config.stock_key);
       githubHidden.hidden = !(pages.github && !f.config.github_user);
     });

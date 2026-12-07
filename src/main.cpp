@@ -104,6 +104,7 @@
 #include <hal/usb_serial_jtag_ll.h>
 #include "settings.h"
 #include "nightmode.h"
+#include "xmas.h"
 #include "protocol.h"
 #include "display_fmt.h"
 #include "coin.h"
@@ -637,7 +638,7 @@ bool bsp_touch_get_coordinates(uint16_t *outX, uint16_t *outY) {
 
 static const int SCREEN_W         = 320;
 static const int SCREEN_H         = 172;
-static const uint8_t APP_COUNT    = 8;   // total number of pages defined
+static const uint8_t APP_COUNT    = 9;   // total number of pages defined
 
 // Page identifiers, in fixed display order. These index the render switch in
 // loop(); which are actually shown is decided by settings.pages.
@@ -649,6 +650,7 @@ static constexpr uint8_t PAGE_MOON    = 4;
 static constexpr uint8_t PAGE_STOCK   = 5;
 static constexpr uint8_t PAGE_GITHUB  = 6;
 static constexpr uint8_t PAGE_COIN    = 7;
+static constexpr uint8_t PAGE_XMAS    = 8;
 
 // -- Face expressions (ported from DESKBUDDY-1.0, Edison Science Corner) --
 // 9 moods, cycled by single-tapping the face page. A fast spin of the board
@@ -687,7 +689,7 @@ bool settingsStored = false;   // /config.json was readable at boot, or a self-s
 
 static_assert(PAGE_FACE == 0 && PAGE_CLOCK == 1 && PAGE_DATE == 2 &&
               PAGE_WEATHER == 3 && PAGE_MOON == 4 && PAGE_STOCK == 5 &&
-              PAGE_GITHUB == 6 && PAGE_COIN == 7, "settings.pages[] is indexed by PAGE_* ids");
+              PAGE_GITHUB == 6 && PAGE_COIN == 7 && PAGE_XMAS == 8, "settings.pages[] is indexed by PAGE_* ids");
 static_assert(SETTINGS_PAGE_COUNT == APP_COUNT,
               "settings.pages[] needs one entry per page");
 
@@ -1065,6 +1067,18 @@ LocalNow localNow() {
   return n;
 }
 
+// The date the Christmas page goes by. A test build with -D XMAS_DEMO_DAYS steps
+// from 30 Nov to 26 Dec, one day every 10 s, with a trusted clock. Never in a release.
+XmasState xmasToday() {
+#ifdef XMAS_DEMO_DAYS
+  const uint8_t step = (uint8_t)((millis() / 10000UL) % 27);
+  return step == 0 ? xmasState(true, 11, 30) : xmasState(true, 12, step);
+#else
+  const LocalNow n = localNow();
+  return xmasState(clockTrusted, n.month, n.mday);
+#endif
+}
+
 // ── Drawing primitives ────────────────────────────────────
 
 void centeredText(const char *text, int y, uint8_t size) {
@@ -1133,7 +1147,7 @@ void drawBootMessage(const char *l1, const char *l2, const char *l3) {
 
 // The order pages are shown in, separate from their storage index (the coin
 // page joins after the stock page in phase 2).
-static const uint8_t PAGE_SHOW_ORDER[] = {PAGE_FACE, PAGE_CLOCK, PAGE_DATE, PAGE_WEATHER,
+static const uint8_t PAGE_SHOW_ORDER[] = {PAGE_FACE, PAGE_XMAS, PAGE_CLOCK, PAGE_DATE, PAGE_WEATHER,
                                           PAGE_MOON, PAGE_STOCK, PAGE_COIN, PAGE_GITHUB};
 static_assert(sizeof(PAGE_SHOW_ORDER) == SETTINGS_PAGE_COUNT, "every page has a place in the order");
 
@@ -1145,6 +1159,7 @@ void buildPageList() {
   for (uint8_t n = 0; n < SETTINGS_PAGE_COUNT; n++) {
     const uint8_t i = PAGE_SHOW_ORDER[n];
     if (!settings.pages[i]) continue;
+    if (i == PAGE_XMAS && xmasToday().kind == XMAS_HIDDEN) continue;  // 1-25 Dec only
     if (i == PAGE_COIN && !coinConfigured()) continue;      // nothing to show hides the page
     if (i == PAGE_GITHUB && !githubConfigured()) continue;  // "" hides the page
     if (i == PAGE_STOCK && !stockConfigured()) continue;    // no key hides the page
@@ -1162,6 +1177,37 @@ void switchApp(int8_t delta) {
   currentApp = pageOrder[currentPageIdx];
   pressPulse = 1.0f;
   nextAutoPage = millis() + PAGE_AUTO_INTERVAL_MS;
+}
+
+// Rebuilds the page list and stays on the page shown if it is still listed;
+// otherwise the page at the same position (the next one) is shown.
+void rebuildPagesKeepingCurrent() {
+  const uint8_t shown = currentApp;
+  buildPageList();
+  for (uint8_t i = 0; i < pageCount; i++)
+    if (pageOrder[i] == shown) { currentPageIdx = i; currentApp = shown; return; }
+  currentApp = pageOrder[currentPageIdx];
+}
+
+#ifdef XMAS_DEMO_DAYS
+static const uint32_t XMAS_CHECK_MS = 1000;
+#else
+static const uint32_t XMAS_CHECK_MS = 60000;
+#endif
+uint32_t xmasCheckAt = 0;
+uint8_t  xmasShownKind = 0xFF;   // XMAS_HIDDEN or XMAS_COUNTDOWN as last used by buildPageList; 0xFF = never
+
+// The Christmas page comes and goes with the date (and the clock becoming trusted).
+void updateXmasPage() {
+  if (!settings.pages[PAGE_XMAS]) return;
+  if (!timeReached(millis(), xmasCheckAt)) return;
+  xmasCheckAt = millis() + XMAS_CHECK_MS;
+  const bool listed = xmasToday().kind != XMAS_HIDDEN;
+  const bool was = xmasShownKind != 0xFF && xmasShownKind != XMAS_HIDDEN;
+  if (xmasShownKind == 0xFF || listed != was) {
+    xmasShownKind = listed ? XMAS_COUNTDOWN : XMAS_HIDDEN;
+    rebuildPagesKeepingCurrent();
+  }
 }
 
 // ── Wi-Fi ─────────────────────────────────────────────────
@@ -1247,6 +1293,8 @@ void syncNTP() {
   clockStartDays    = daysFromCivil(ti.tm_year + 1900, ti.tm_mon + 1, ti.tm_mday);
   ntpSynced    = true;
   clockTrusted = true;
+  xmasCheckAt = millis();   // list the Christmas page as soon as the clock is trusted
+  updateXmasPage();
   lastNtpSyncMs = millis();
   Serial.printf("NTP synced: %02d:%02d:%02d (%s / %s)\n",
                 ti.tm_hour, ti.tm_min, ti.tm_sec, settings.tzRule, settings.tzName);
@@ -1929,6 +1977,42 @@ void drawDatePage() {
   drawPageDots();
 }
 
+// ── Christmas countdown page (1-25 Dec, pages.xmas) ───────
+static uint16_t rgbHex(uint32_t c) { return rgb((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF); }
+
+void drawXmas() {
+  gfx->fillScreen(BG);
+  const uint32_t ms = millis();
+  const uint16_t snow = rgb(150, 150, 165);   // the night dimming is the backlight, so it dims the snow too
+  for (uint8_t i = 0; i < XMAS_SNOW_COUNT; i++) {
+    int16_t x, y; xmasSnow(i, ms, &x, &y);
+    gfx->fillRect(x, y, 2, 2, snow);
+  }
+  const XmasState st = xmasToday();
+  if (st.kind == XMAS_HIDDEN) { drawPageDots(); return; }   // only for a frame before the rebuild
+  const XmasIcon &ic = XMAS_ICONS[st.icon];
+  const int S = 6, ox = 18, oy = 30 + xmasBob(ic, ms) * S;
+  for (uint8_t y = 0; y < XMAS_ICON_SIZE; y++)
+    for (uint8_t x = 0; x < XMAS_ICON_SIZE; x++) {
+      const int32_t c = xmasPixel(ic, x, y, ms);
+      if (c >= 0) gfx->fillRect(ox + x * S, oy + y * S, S, S, rgbHex((uint32_t)c));
+    }
+  const uint16_t red = rgb(224, 38, 43), green = rgb(47, 191, 85), gold = rgb(255, 210, 63);
+  if (st.kind == XMAS_COUNTDOWN) {
+    char n[4]; snprintf(n, sizeof(n), "%u", st.daysLeft);
+    gfx->setTextSize(8); gfx->setTextColor(red);   gfx->setCursor(132, 18);  gfx->print(n);
+    gfx->setTextSize(3); gfx->setTextColor(FG);    gfx->setCursor(132, 86);  gfx->print("DAYS TILL");
+                         gfx->setTextColor(green); gfx->setCursor(132, 114); gfx->print("CHRISTMAS");
+  } else if (st.kind == XMAS_EVE) {
+    gfx->setTextSize(3); gfx->setTextColor(red);   gfx->setCursor(132, 44);  gfx->print("CHRISTMAS");
+    gfx->setTextSize(6); gfx->setTextColor(green); gfx->setCursor(132, 78);  gfx->print("EVE");
+  } else {
+    gfx->setTextSize(5); gfx->setTextColor(gold);  gfx->setCursor(132, 40);  gfx->print("MERRY");
+    gfx->setTextSize(3); gfx->setTextColor(green); gfx->setCursor(132, 92);  gfx->print("CHRISTMAS");
+  }
+  drawPageDots();
+}
+
 // ── Shared "network page needs Wi-Fi" panel ───────────────
 // Replaces the old "NO WIFI CONFIG / EDIT CONFIG" message, which told
 // the user to edit a #define that no longer exists.
@@ -2371,7 +2455,7 @@ Settings defaultsFromConfig() {
   d.tempUnit = TEMP[0] == 'f' ? TEMP_FAHRENHEIT : TEMP_CELSIUS;
   d.windUnit = strcmp(WIND, "mph") == 0 ? WIND_MPH : WIND_KMH;
   const bool pages[SETTINGS_PAGE_COUNT] = {SHOW_FACE, SHOW_CLOCK, SHOW_DATE,
-      SHOW_WEATHER, SHOW_MOON, SHOW_STOCK, SHOW_GITHUB, true};
+      SHOW_WEATHER, SHOW_MOON, SHOW_STOCK, SHOW_GITHUB, true, false};
   memcpy(d.pages, pages, sizeof(pages));
   return d;
 }
@@ -3241,6 +3325,7 @@ void loop() {
   updateAutoPage();
   updateFaceTimers();
   updateNightMode();
+  updateXmasPage();
 
   // Retry NTP if Wi-Fi came up after boot, and resync every 6 h to
   // correct drift and to undo any UTC-only resync done by AWM.
@@ -3267,6 +3352,7 @@ void loop() {
     case 5: drawStock();      break;
     case 6: drawGithub();     break;  // PAGE_GITHUB
     case 7: drawCoin();       break;  // PAGE_COIN
+    case 8: drawXmas();       break;  // PAGE_XMAS
     default: drawFace(tx, ty); break;
   }
   // Brightness or auto-advance feedback banner — shown briefly after a gesture.

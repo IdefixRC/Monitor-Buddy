@@ -38,6 +38,9 @@ class ParseSetArgs(unittest.TestCase):
         with self.assertRaises(ValueError):
             mb_serial.parse_set_args(["night.colour=1"])
 
+    def test_set_the_christmas_page(self):
+        self.assertEqual(mb_serial.parse_set_args(["pages.xmas=true"]), {"config": {"pages": {"xmas": True}}})
+
     def test_set_brightness_is_a_number(self):
         self.assertEqual(mb_serial.parse_set_args(["brightness=200"]), {"config": {"brightness": 200}})
         with self.assertRaisesRegex(ValueError, "brightness must be a whole number"):
