@@ -1,6 +1,7 @@
 {
   "state": [
     {"trusted": true, "month": 11, "mday": 30, "kind": "hidden"},
+    {"trusted": true, "month": 11, "mday": 25, "kind": "hidden"},
     {"trusted": true, "month": 12, "mday": 1, "kind": "countdown", "daysLeft": 24, "icon": 0},
     {"trusted": true, "month": 12, "mday": 23, "kind": "countdown", "daysLeft": 2, "icon": 22},
     {"trusted": true, "month": 12, "mday": 24, "kind": "eve", "icon": 23},
