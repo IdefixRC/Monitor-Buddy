@@ -29,3 +29,8 @@ test("?season= overrides the date", () => {
   assert.equal(seasonFrom(new URLSearchParams(""), dec), "christmas");
   assert.equal(seasonFrom(new URLSearchParams(""), july), null);
 });
+
+import { S } from "../web/js/strings.js";
+test("the Christmas greeting is the normal one with Ho ho ho in front", () => {
+  assert.equal(S.start.sayChristmas, `Ho ho ho, I'm Monitor Buddy.${S.start.say.slice("Hi, I'm Monitor Buddy.".length)}`);
+});

@@ -199,6 +199,7 @@ main > :not(.form-layout) {
   border-radius: 10px;
   background: #000;
   box-shadow: inset 0 0 0 1px #33333b;
+  position: relative;
 }
 
 .logo i {
@@ -320,6 +321,7 @@ main > :not(.form-layout) {
     0 0 0 6px rgba(0, 0, 0, 0.05),
     0 12px 40px -8px var(--glow);
   transition: box-shadow 0.6s ease;
+  position: relative;
 }
 
 .guide__below:empty {
@@ -2113,6 +2115,34 @@ select.input {
   85% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--drift), 105vh) rotate(var(--spin)); }
 }
+
+/* ── Christmas (body.season-christmas, season.js) ─────────── */
+/* The hat sits on the Buddy's case (the holder), never on an eye. */
+.season-christmas .guide__face::before,
+.season-christmas .logo::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 80'%3E%3Cpath d='M12 62 Q30 4 84 14 Q66 30 76 62Z' fill='%23d62a2f'/%3E%3Cpath d='M22 62 Q36 18 76 18 Q60 32 68 62Z' fill='%23e8453c'/%3E%3Crect x='4' y='56' width='80' height='18' rx='9' fill='%23f4f4f4'/%3E%3Ccircle cx='86' cy='14' r='10' fill='%23f4f4f4'/%3E%3C/svg%3E") no-repeat center / contain;
+  transform: rotate(-22deg);
+  z-index: 2;
+}
+.season-christmas .guide__face::before { width: 34%; aspect-ratio: 100 / 80; left: -9%; top: -20%; }
+.season-christmas .logo::before { width: 70%; aspect-ratio: 100 / 80; left: -22%; top: -38%; }
+
+.guide { position: relative; }
+.guide > :not(.snowfall) { position: relative; z-index: 1; }
+.snowfall { position: absolute; inset: -1rem; overflow: hidden; pointer-events: none; z-index: 0; }
+.snowfall i {
+  position: absolute; top: -8px; left: var(--x);
+  width: var(--size); height: var(--size); border-radius: 50%;
+  background: rgba(255, 255, 255, 0.75);
+  animation: snow var(--time) linear var(--delay) infinite;
+}
+@keyframes snow { to { transform: translate(var(--drift), calc(100% + 30rem)); } }
+
+.confetti--snow i { background: none; width: auto; height: auto; font-size: 14px; line-height: 1; font-variant-emoji: text; }
+.confetti--snow i::before { content: "\2744"; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

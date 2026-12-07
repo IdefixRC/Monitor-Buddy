@@ -56,6 +56,7 @@ export const S = {
 
   start: {
     say: "Hi, I'm Monitor Buddy. Plug me into this computer with a USB cable, then press the button and pick me from the list.",
+    sayChristmas: "Ho ho ho, I'm Monitor Buddy. Plug me into this computer with a USB cable, then press the button and pick me from the list.",
     newest: (v) => `Newest firmware: ${v}`,
     manifestError: "I can't read the firmware list right now, so installing and updating are off. You can still change my settings.",
     noRelease: "There's no firmware release to install yet, so installing and updating are off. You can still change my settings.",

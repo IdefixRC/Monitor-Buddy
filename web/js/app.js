@@ -13,6 +13,7 @@ import { searchCity } from "./geocode.js";
 import { checkStock, checkGithub, checkCoin } from "./checks.js";
 import { loadCoinList, searchCoins, quotesFor, defaultQuote, splitPair, coinPriceKey } from "./coins.js";
 import { createFace } from "./face.js";
+import { seasonFrom } from "./season.js";
 import { createPreview, THEMES, SHOWN_ORDER, formatCoinPrice } from "./preview.js";
 import {
   DEFAULTS, FLOWS, newFormState, formToRequest, badgesFor, helpFor, wifiChoices, formErrors,
@@ -27,6 +28,7 @@ import {
 
 const params = new URLSearchParams(location.search);
 const BETA = params.has("beta");
+const SEASON = seasonFrom(params, Date.now());
 const SITE_ROOT = new URL("./", location.href);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // The coin lists' fetch. ?coinlist=fail makes it reject, to see the fallback
@@ -214,7 +216,8 @@ function showStart() {
       guide(m, { mood: "sad", say: S.unsupported });
       return;
     }
-    const g = guide(m, { mood: "normal", say: S.start.say });
+    const g = guide(m, { mood: "normal", say: SEASON === "christmas" ? S.start.sayChristmas : S.start.say });
+    if (SEASON === "christmas") snowfall(g.wrap);
     if (!installable()) g.add(installOff(), "error");
     m.append(
       h("div", { class: "actions actions--start" },
@@ -2194,18 +2197,37 @@ function showProblem(text, err, { retry, retryLabel, back } = {}) {
 
 // ── Confetti, for a finished flash or a Buddy that made it onto the Wi-Fi ─────
 
+// Light snow behind the start screen's Buddy and bubble, in the Christmas season.
+function snowfall(parent) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const layer = h("div", { class: "snowfall", "aria-hidden": "true" });
+  for (let i = 0; i < 36; i++) {
+    const f = h("i");
+    f.style.setProperty("--x", `${Math.random() * 100}%`);
+    f.style.setProperty("--size", `${2 + Math.random() * 3}px`);
+    f.style.setProperty("--drift", `${(Math.random() - 0.5) * 40}px`);
+    f.style.setProperty("--delay", `${-Math.random() * 12}s`);
+    f.style.setProperty("--time", `${8 + Math.random() * 6}s`);
+    layer.append(f);
+  }
+  parent.prepend(layer);
+  cleanups.push(() => layer.remove());
+}
+
 function confetti() {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const colors = ["#5dcaa5", "#ffd25a", "#ff7896", "#00c8ff", "#ffb428", "#ffffff"];
-  const layer = h("div", { class: "confetti", "aria-hidden": "true" });
+  const flakes = SEASON === "christmas";
+  const colors = flakes ? ["#ffffff", "#dff4ff", "#bfe6ff"] : ["#5dcaa5", "#ffd25a", "#ff7896", "#00c8ff", "#ffb428", "#ffffff"];
+  const layer = h("div", { class: flakes ? "confetti confetti--snow" : "confetti", "aria-hidden": "true" });
   for (let i = 0; i < 90; i++) {
     const piece = h("i");
     piece.style.setProperty("--x", `${Math.random() * 100}vw`);
-    piece.style.setProperty("--drift", `${(Math.random() - 0.5) * 30}vw`);
+    piece.style.setProperty("--drift", `${(Math.random() - 0.5) * (flakes ? 12 : 30)}vw`);
     piece.style.setProperty("--spin", `${(Math.random() * 3 + 1) * (Math.random() < 0.5 ? -1 : 1)}turn`);
     piece.style.setProperty("--delay", `${Math.random() * 0.8}s`);
-    piece.style.setProperty("--time", `${2.4 + Math.random() * 1.6}s`);
-    piece.style.background = colors[i % colors.length];
+    piece.style.setProperty("--time", flakes ? `${4 + Math.random() * 2.5}s` : `${2.4 + Math.random() * 1.6}s`);
+    if (flakes) piece.style.color = colors[i % colors.length];
+    else piece.style.background = colors[i % colors.length];
     layer.append(piece);
   }
   document.body.append(layer);
@@ -2218,6 +2240,7 @@ function confetti() {
 
 function chrome() {
   document.title = S.title;
+  document.body.classList.toggle("season-christmas", SEASON === "christmas");
   if (params.has("fake")) {
     // A shared ?fake link must never pass for a real install.
     const banner = h("div", { class: "fake-banner", role: "note" }, S.fake);
