@@ -18,13 +18,14 @@
 //   seterror=key     SET refuses with an error on that key
 //   nowifi           the board has no saved Wi-Fi
 //   keys=1.2.0       the board knows only 1.2.0's settings (GET reports only those, SET skips the rest; cfg_v reports 1)
+//   keys=1.3.1       the board knows 1.3.1's settings (no Christmas page; cfg_v reports 2)
 //   missing=a,b      the board lacks these paths until it is flashed (then it knows everything)
 //   fw=1.1.9         the firmware version INFO reports (to see the update ribbon)
 // A Wi-Fi password of "wrongpass" never connects.
 import { NoReply } from "./serial.js";
 import { FlashError, NotABuddy } from "./flasher.js";
 import { DEFAULTS } from "./form.js";
-import { BASELINE_PATHS, supportedPaths, filterSupported, mergeConfig, validateConfig, validateWifi } from "./settings.js";
+import { BASELINE_PATHS, pathsForCfg, filterSupported, mergeConfig, validateConfig, validateWifi } from "./settings.js";
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -37,8 +38,8 @@ export function fakeDevice(params) {
   const board = {
     answers: answers && !params.has("stalled"),
     fw: answers ? params.get("fw") || "1.2.0-rc1" : null,
-    cfg_v: params.get("keys") === "1.2.0" ? 1 : 3,
-    config: mergeConfig(DEFAULTS, { github_user: "octocat", tz_name: "Europe/Berlin", tz_rule: "CET-1CEST,M3.5.0,M10.5.0/3", lat: "48.1374", lon: "11.5755", stocks: [{ symbol: "AAPL", on: true }, { symbol: "MSFT", on: false }], coins: [{ pair: "BTC-USD", source: "coinbase", on: true }, { pair: "SOL-EUR", source: "finnhub", on: false }], pages: { coin: true } }),
+    cfg_v: params.get("keys") === "1.2.0" ? 1 : params.get("keys") === "1.3.1" ? 2 : 3,
+    config: mergeConfig(DEFAULTS, { github_user: "octocat", tz_name: "Europe/Berlin", tz_rule: "CET-1CEST,M3.5.0,M10.5.0/3", lat: "48.1374", lon: "11.5755", stocks: [{ symbol: "AAPL", on: true }, { symbol: "MSFT", on: false }], coins: [{ pair: "BTC-USD", source: "coinbase", on: true }, { pair: "SOL-EUR", source: "finnhub", on: false }], pages: { coin: true, xmas: false } }),
     stored: true,
     added: [],
     wifi: params.has("nowifi") ? { saved: false, ssid: "", password: "" } : { saved: true, ssid: "HomeNet", password: "secret123" },
@@ -47,9 +48,9 @@ export function fakeDevice(params) {
     banner: false, // the next open prints the banner (set by the board check on ?stalled)
   };
   // The paths the firmware on the fake board knows (spec §5.3, C3, C6b).
-  const everything = () => supportedPaths(DEFAULTS);
+  const everything = () => new Set(pathsForCfg(3));
   const missing = (params.get("missing") || "").split(",").filter(Boolean);
-  let knows = params.get("keys") === "1.2.0" ? new Set(BASELINE_PATHS) : everything();
+  let knows = params.get("keys") === "1.2.0" ? new Set(BASELINE_PATHS) : params.get("keys") === "1.3.1" ? new Set(pathsForCfg(2)) : everything();
   for (const p of missing) knows.delete(p);
   const failOnce = new Set(params.get("flashfail") ? [params.get("flashfail")] : []);
   const loseOnce = new Set(params.get("lost") ? [params.get("lost")] : []);
@@ -161,7 +162,7 @@ export function fakeDevice(params) {
         }
         case "DEFAULTS":
           if (noReturn.delete("DEFAULTS")) stayAway = true;
-          board.config = mergeConfig(DEFAULTS, {});
+          board.config = mergeConfig(DEFAULTS, { pages: { xmas: false } });
           board.stored = false;
           this._restart();
           return { ok: true, cmd };
@@ -221,7 +222,7 @@ export function fakeDevice(params) {
         board.wifi = { saved: false, ssid: "", password: "" };
         throw new FlashError("erase", new Error("Timed out waiting for packet header"));
       }
-      board.config = mergeConfig(DEFAULTS, {});
+      board.config = mergeConfig(DEFAULTS, { pages: { xmas: false } });
       board.stored = false;
       board.wifi = { saved: false, ssid: "", password: "" };
     }

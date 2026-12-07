@@ -36,6 +36,7 @@ export const S = {
     xmas: "Christmas",
   },
   previewSample: "sample values",
+  previewXmasSample: "Shows 1–25 December",
 
   // Screen titles, for screen readers (each screen's h1).
   titles: {
@@ -297,6 +298,9 @@ export const S = {
     mph: "mph",
 
     pages: "Pages",
+    seasonal: "Seasonal",
+    xmasLabel: "Christmas countdown",
+    xmasNote: "Shows only from 1 to 25 December, by your Buddy's own clock. Off by default.",
     allOff: "With every page off, I keep the face on so the screen is never empty.",
     stockHidden: "The stock page stays hidden while the Finnhub key is empty.",
     githubHidden: "The GitHub page stays hidden while the username is empty.",

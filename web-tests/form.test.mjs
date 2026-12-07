@@ -894,8 +894,11 @@ test("a 1.2 target still gets nothing coin-related", () => {
 });
 
 test("the app builds the page switches in shown order and counts stock only with a key", () => {
-  assert.match(appSource, /SHOWN_ORDER\.map\(\(p\) => \{\s*const row = switchRow/);
+  assert.match(appSource, /SHOWN_ORDER\.filter\(\(p\) => !SEASONAL_PAGES\.includes\(p\)\)\.map\(/);
+  assert.match(appSource, /const makePageRow = \(p, label\) => \{\s*const row = switchRow/);
   assert.doesNotMatch(appSource, /PAGE_KEYS\.map\(\(p\) => \{\s*const row = switchRow/);
+  // The Christmas switch lives in the Seasonal section, and "all pages off" ignores it.
+  assert.match(appSource, /PAGE_KEYS\.filter\(\(p\) => !SEASONAL_PAGES\.includes\(p\)\)\.some\(shows\)/);
   assert.match(appSource, /\(p !== "stock" \|\| !!f\.config\.stock_key\)/);
 });
 

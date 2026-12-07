@@ -1019,6 +1019,15 @@ main > :not(.form-layout) {
   margin-top: 1.25rem;
 }
 
+/* The Seasonal section below the Pages grid: a tinted box with a divider. */
+.seasonal {
+  margin-top: 1.25rem;
+  padding: 0.9rem 1rem 1rem;
+  border-top: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--card) 85%, #2a6b58 15%);
+}
+
 .tools {
   margin: 0 0 1rem;
 }

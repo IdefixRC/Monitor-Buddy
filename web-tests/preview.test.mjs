@@ -381,3 +381,31 @@ test("a checked stock keeps its change and open, high, low on the page", () => {
   // Sample values before any Check.
   assert.ok(drawStock(c, cfg, {}, entry).includes(textPath("+1.24%", 14, 132, 2)));
 });
+
+// ── The Christmas page (Task 6) ───────────────────────────
+
+import { SEASONAL_PAGES, drawXmas } from "../web/js/preview.js";
+import { S } from "../web/js/strings.js";
+
+test("pageList shows the Christmas page when it is on, and SEASONAL_PAGES names it", () => {
+  assert.deepEqual(SEASONAL_PAGES, ["xmas"]);
+  assert.deepEqual(pageList({ pages: { face: true, xmas: true } }), ["face", "xmas"]);
+  assert.deepEqual(pageList({ pages: { xmas: true } }), ["xmas"]);
+});
+
+test("drawXmas counts the days in December and uses a sample day outside it", () => {
+  const c = themeColors(0);
+  const live = drawXmas(c, new Date(2026, 11, 14), 0);
+  assert.ok(live.includes(textPath("11", 132, 18, 8)));
+  assert.ok(live.includes(textPath("DAYS TILL", 132, 86, 3)));
+  const sample = drawXmas(c, new Date(2026, 6, 1), 0);
+  assert.ok(sample.includes(textPath("5", 132, 18, 8)));
+  assert.ok(drawXmas(c, new Date(2026, 11, 24), 0).includes(textPath("EVE", 132, 78, 6)));
+  assert.ok(drawXmas(c, new Date(2026, 11, 25), 0).includes(textPath("MERRY", 132, 40, 5)));
+  assert.match(live, /shape-rendering="crispEdges"/);
+});
+
+test("the Seasonal strings exist", () => {
+  assert.equal(S.form.seasonal, "Seasonal");
+  assert.ok(S.form.xmasLabel && S.form.xmasNote && S.previewXmasSample);
+});
