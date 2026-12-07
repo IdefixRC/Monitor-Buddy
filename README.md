@@ -1,14 +1,16 @@
 # Monitor-Buddy
 
-[![Version](https://img.shields.io/badge/version-1.3.1-4361ee)](https://github.com/IdefixRC/Monitor-Buddy/releases)
+[![Version](https://img.shields.io/badge/version-1.4.0-4361ee)](https://github.com/IdefixRC/Monitor-Buddy/releases)
 [![Platform](https://img.shields.io/badge/platform-ESP32--C6-2ec27e?logo=espressif)](https://www.espressif.com/en/products/socs/esp32-c6)
 [![Arduino](https://img.shields.io/badge/framework-Arduino-00979d?logo=arduino)](https://www.arduino.cc/)
 [![License](https://img.shields.io/badge/license-MIT-6c757d)](LICENSE)
 
 **A tiny friend for the side of your monitor.** It pulls faces at you, follows your movements with its eyes, and in its spare time tells you the weather, the date, the moon phase, your stocks, your crypto coins, and your GitHub stats.
 
-![Monitor-Buddy mounted on a monitor](docs/images/hero.jpg)
+![Monitor-Buddy mounted on a monitor, wearing a Santa hat](docs/images/hero.jpg)
 
+> ### 🎄🎅 Merry Christmas with Monitor-Buddy 🎁⛄
+>
 > **Every December, Monitor Buddy counts down to Christmas with you.** From firmware 1.4.0 there's an optional countdown page: a new little pixel icon each day from the 1st, Santa on Christmas Eve and a tree on the day itself. Switch it on under **Seasonal** in the [web flasher](https://monitor-buddy.com/). It's off by default, and your Buddy puts it away again on the 26th, until next year.
 
 ---
