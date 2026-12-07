@@ -79,6 +79,7 @@
 // Press and hold the touch screen for 3 sec at any time later to redo the Wifi Setup (AP will start and you can configure your Monitor-Buddy
 // Swipe left/right to move through the different pages
 // Double Tap to disable and enable auto scrolling
+// Press for about a second and let go to turn the screen 180° (saved)
 // On the Face Page: single press the screen to switch to different faces
 // Stock page: tap for the next stock
 //
@@ -242,6 +243,11 @@ static_assert(NIGHT_START_HOUR != NIGHT_END_HOUR, "NIGHT_START_HOUR and NIGHT_EN
 
 // Hold the touchscreen this long to open the portal on demand.
 #define TOUCH_PORTAL_HOLD_MS     2500UL
+// A still press released between these two times flips the screen 180°
+// (left/right mount) and saves it. Taps end at 650 ms; the portal hold starts
+// at TOUCH_PORTAL_HOLD_MS.
+#define TOUCH_FLIP_MIN_MS        1000UL
+#define TOUCH_FLIP_MAX_MS        2000UL
 
 // Stock Market Refresh Settings
 // !! API QUOTA HEADS-UP !!  Finnhub's free tier allows 60 API calls per minute.
@@ -379,6 +385,7 @@ void drawMoon();
 void drawStock();
 void drawGithub();
 void triggerFaceTap();
+void flipMount();
 void readSensors();
 void readTouch();
 void updateFaceTimers();
@@ -576,6 +583,8 @@ void bsp_touch_init(TwoWire *wire, uint8_t rstPin, uint8_t intPin,
 // bsp_touch_read — no-op for polling mode; INT pin can be
 // checked externally if needed.
 void bsp_touch_read() {}
+
+void bsp_touch_set_rotation(uint8_t rotation) { _touchRot = rotation; }
 
 uint16_t clampTouchCoord(int32_t value, uint16_t maxValue) {
   if (value < 0) return 0;
@@ -2710,6 +2719,28 @@ void triggerDoubleTap() {
   Serial.printf("Auto-advance: %s\n", autoPageEnabled ? "ON" : "OFF");
 }
 
+// Long-ish press: turn the screen 180° (left <-> right mount) and save it.
+void flipMount() {
+  settings.mount = settings.mount == MOUNT_RIGHT ? MOUNT_LEFT : MOUNT_RIGHT;
+  screenRotation = settings.mount == MOUNT_RIGHT ? 3 : 1;
+  tiltSign       = settings.mount == MOUNT_RIGHT ? -1.0f : 1.0f;
+  display->setRotation(screenRotation);
+  bsp_touch_set_rotation(screenRotation);
+  tapCount = 0;
+  lastTapMs = 0;
+  Serial.printf("Mount: %s (long press)\n", settings.mount == MOUNT_RIGHT ? "right" : "left");
+  if (configReplaced) return;   // a SET is about to restart the board with its own settings
+  settings.brightness = brightnessLevel;
+  JsonDocument file;
+  settingsToJson(settings, file.to<JsonObject>());
+  if (file.overflowed() || !writeJsonAtomic(CONFIG_PATH, file)) {
+    Serial.println("mount: could not save");
+    return;
+  }
+  settingsStored = true;
+  settingsAdded.count = 0;
+}
+
 void triggerFaceTap() {
   uint32_t now = millis();
   // Double-tap detection: two taps within 400 ms
@@ -2839,6 +2870,9 @@ void readTouch() {
       }
     } else if (pressMs >= 35 && pressMs <= 650 && !touchMoved && abs(dx) < 35 && abs(dy) < 35) {
       triggerFaceTap();
+    } else if (pressMs >= TOUCH_FLIP_MIN_MS && pressMs <= TOUCH_FLIP_MAX_MS &&
+               !touchMoved && abs(dx) < 35 && abs(dy) < 35) {
+      flipMount();
     }
     touchWasDown = false;
     touchMissFrames = 0;

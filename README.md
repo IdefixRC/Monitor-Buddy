@@ -269,6 +269,7 @@ To change the Wi-Fi later, **press and hold anywhere on the touchscreen for abou
 | Tap the face                                    | Change the expression                                                                            |
 | Tap the stock or coin page                      | Next stock or coin, when you have more than one. The dots on the right edge show which one.      |
 | Double-tap                                      | Stop or restart the automatic page scrolling                                                     |
+| Press for about a second, then let go          | Turn the screen 180° (left or right side of the monitor). Saved on the board.                    |
 | Tilt or move the Buddy                          | The eyes follow the motion                                                                       |
 | Hold the screen still for about 3 seconds       | Open the Wi-Fi setup hotspot. Hold again for 3 seconds to close it.                              |
 | During night mode: tap                          | Normal brightness for 30 seconds. The tap does nothing else.                                     |

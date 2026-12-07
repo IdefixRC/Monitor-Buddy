@@ -185,6 +185,9 @@ void bsp_touch_init(TwoWire *wire, uint8_t rstPin, uint8_t intPin,
 
 void bsp_touch_read() {}
 
+// The mapping follows ScaledAmoledOutput::setRotation(), so nothing to do here.
+void bsp_touch_set_rotation(uint8_t) {}
+
 bool bsp_touch_get_coordinates(uint16_t *outX, uint16_t *outY) {
   if (!_touchWire || !_touchMap || !outX || !outY) return false;
   _touchWire->beginTransmission(CST816S_ADDR);
