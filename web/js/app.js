@@ -1277,6 +1277,7 @@ function showForm({ say: message = "", tone = "", focus, moved = 0 } = {}) {
         newer.hidden = !release;
         newer.textContent = release ? newerNote(release.version) : "";
       }
+      seasonalBlock.hidden = fieldState(f, "pages.xmas") === "hidden";
       const pages = f.config.pages || {};
       // A page counts when it is on and the firmware has it; the coin page also
       // needs a coin to show and the stock page a Finnhub key (the Buddy hides

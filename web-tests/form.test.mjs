@@ -897,6 +897,8 @@ test("the app builds the page switches in shown order and counts stock only with
   assert.match(appSource, /SHOWN_ORDER\.filter\(\(p\) => !SEASONAL_PAGES\.includes\(p\)\)\.map\(/);
   assert.match(appSource, /const makePageRow = \(p, label\) => \{\s*const row = switchRow/);
   assert.doesNotMatch(appSource, /PAGE_KEYS\.map\(\(p\) => \{\s*const row = switchRow/);
+  assert.match(appSource, /seasonalBlock\.hidden = fieldState\(f, "pages\.xmas"\) === "hidden"/);
+  assert.equal(S.form.xmasNote, "Shows only from 1 to 25 December, by your Buddy's own clock.");
   // The Christmas switch lives in the Seasonal section, and "all pages off" ignores it.
   assert.match(appSource, /PAGE_KEYS\.filter\(\(p\) => !SEASONAL_PAGES\.includes\(p\)\)\.some\(shows\)/);
   assert.match(appSource, /\(p !== "stock" \|\| !!f\.config\.stock_key\)/);

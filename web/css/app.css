@@ -1019,13 +1019,20 @@ main > :not(.form-layout) {
   margin-top: 1.25rem;
 }
 
-/* The Seasonal section below the Pages grid: a tinted box with a divider. */
-.seasonal {
-  margin-top: 1.25rem;
-  padding: 0.9rem 1rem 1rem;
-  border-top: 1px solid var(--border);
+/* The Seasonal section below the Pages grid: a divider line and a tinted box.
+   The line is the legend's own border, because the full-width legend would
+   cover a border on the fieldset. */
+fieldset.field.seasonal {
+  margin-top: 1.5rem;
+  padding: 0 1rem 1rem;
   border-radius: 10px;
   background: color-mix(in srgb, var(--card) 85%, #2a6b58 15%);
+}
+
+fieldset.field.seasonal > legend {
+  box-sizing: border-box;
+  padding: 0.9rem 0 0.4rem;
+  border-top: 2px solid var(--border-strong);
 }
 
 .tools {
