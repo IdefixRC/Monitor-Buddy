@@ -12,6 +12,8 @@
 > ### 🎄🎅 Merry Christmas with Monitor-Buddy 🎁⛄
 >
 > **Every December, Monitor Buddy counts down to Christmas with you.** From firmware 1.4.0 there's an optional countdown page: a new little pixel icon each day from the 1st, Santa on Christmas Eve and a tree on the day itself. Switch it on under **Seasonal** in the [web flasher](https://monitor-buddy.com/). It's off by default, and your Buddy puts it away again on the 26th, until next year.
+>
+> **Wrapping a Buddy for someone?** He has his own [gift box](#e-give-one-away-the-gift-box) now. He sleeps on the lid until it's opened.
 
 ---
 
@@ -94,6 +96,16 @@ Open the [web flasher](https://monitor-buddy.com/) and follow [chapter 4](#4-fla
 Plug in the USB-C cable. If you gave it your Wi-Fi in the web flasher, it connects straight away. With no Wi-Fi configured, it opens its setup hotspot instead (see [4.9](#49-first-boot-connect-it-to-wi-fi)).
 
 If you print one, **post a picture of your build on MakerWorld**, and if the model saved you some time, a like or a boost is appreciated. 🙏
+
+### e) Give one away: the gift box
+
+![The Monitor-Buddy gift box, open, with Buddy awake inside](docs/images/gift-box.jpg)
+
+Giving a Buddy to someone? There's a laser-cut wooden gift box for him, with a 3D-printed bed inside that holds Buddy, his coiled USB-C cable and a QR card to the manual. Buddy is engraved asleep on the lid and wide awake on the underside, so opening the box is what wakes him up. Every side has a joke on it, and the base carries a QR code to [monitor-buddy.com](https://monitor-buddy.com/), so whoever gets it can set him up straight from the box.
+
+- **Files:** [Monitor-Buddy Gift Box on MakerWorld](https://makerworld.com/en/models/3771461-monitor-buddy-gift-box-asleep-until-you-open-it): a Bambu Suite laser project with all settings, the bed for Bambu Studio, and a two-page box manual
+- **Watch it go together:** [the 30-second assembly video](https://youtu.be/wwv8OztH1t8)
+- **You need:** one sheet of 3 mm basswood ply (about 306 x 217 mm), a Bambu Lab printer with laser (tested with the 40 W laser) and a little wood glue
 
 ---
 
@@ -332,4 +344,4 @@ Contributors:
 
 The firmware, web flasher and tools in this repository are MIT. See [LICENSE](LICENSE).
 
-The 3D-printed holder is not in this repository. It's on [MakerWorld](https://makerworld.com/en/models/3241960-monitor-buddy) under the MakerWorld Exclusive License, which doesn't allow commercial use or sharing it outside MakerWorld.
+The 3D-printed holder is not in this repository. It's on [MakerWorld](https://makerworld.com/en/models/3241960-monitor-buddy) under the MakerWorld Exclusive License, which doesn't allow commercial use or sharing it outside MakerWorld. The same goes for the [gift box](https://makerworld.com/en/models/3771461-monitor-buddy-gift-box-asleep-until-you-open-it): its laser and print files are on MakerWorld only.
