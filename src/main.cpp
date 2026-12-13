@@ -79,6 +79,7 @@
 // Press and hold the touch screen for 3 sec at any time later to redo the Wifi Setup (AP will start and you can configure your Monitor-Buddy
 // Swipe left/right to move through the different pages
 // Double Tap to disable and enable auto scrolling
+// Press for about a second and let go to turn the screen 180° (saved)
 // On the Face Page: single press the screen to switch to different faces
 // Stock page: tap for the next stock
 //
@@ -108,6 +109,12 @@
 #include "protocol.h"
 #include "display_fmt.h"
 #include "coin.h"
+
+#ifdef BOARD_S3_AMOLED_18_V2
+  #define BOARD_NAME "ESP32-S3-Touch-AMOLED-1.8"
+#else
+  #define BOARD_NAME "ESP32-C6-Touch-LCD-1.47"
+#endif
 
 // Set from the release tag by the release workflow (-DFW_VERSION=\"1.2.0\").
 #ifndef FW_VERSION
@@ -221,8 +228,14 @@ static_assert(NIGHT_START_HOUR != NIGHT_END_HOUR, "NIGHT_START_HOUR and NIGHT_EN
 // used as a harmless "status LED" sink. Nothing is wired to it —
 // AWM just toggles it. If you solder an LED to another free pin,
 // change AWM_LED_PIN to match.
+#ifdef BOARD_S3_AMOLED_18_V2
+// ESP32-S3-Touch-AMOLED-1.8: GPIO42 is unused; BOOT is GPIO0.
+#define AWM_LED_PIN     42  // dummy/optional status LED — must NOT be an LCD or touch pin
+#define AWM_BUTTON_PIN  0   // onboard BOOT button, active LOW
+#else
 #define AWM_LED_PIN     3   // dummy/optional status LED — must NOT be an LCD or touch pin
 #define AWM_BUTTON_PIN  9   // onboard BOOT button, active LOW
+#endif
 
 // Wi-Fi retry behaviour once we are running.
 // AWM runs the reconnect in the background, so neither value blocks the UI.
@@ -231,6 +244,11 @@ static_assert(NIGHT_START_HOUR != NIGHT_END_HOUR, "NIGHT_START_HOUR and NIGHT_EN
 
 // Hold the touchscreen this long to open the portal on demand.
 #define TOUCH_PORTAL_HOLD_MS     2500UL
+// A still press released between these two times flips the screen 180°
+// (left/right mount) and saves it. Taps end at 650 ms; the portal hold starts
+// at TOUCH_PORTAL_HOLD_MS.
+#define TOUCH_FLIP_MIN_MS        1000UL
+#define TOUCH_FLIP_MAX_MS        2000UL
 
 // Stock Market Refresh Settings
 // !! API QUOTA HEADS-UP !!  Finnhub's free tier allows 60 API calls per minute.
@@ -270,6 +288,9 @@ static constexpr UBaseType_t NET_TASK_PRIORITY    = 1;     // same as loop()
 static constexpr uint32_t    NET_HEALTH_LOG_MS    = 5UL * 60UL * 1000UL;
 
 // ── Pin definitions ────────────────────────────────────────
+#ifdef BOARD_S3_AMOLED_18_V2
+#include "board_s3_amoled18v2.h"   // AMOLED, CST816S touch, pins
+#else
 #define LCD_BL    23
 #define LCD_DC    15
 #define LCD_CS    14
@@ -281,6 +302,7 @@ static constexpr uint32_t    NET_HEALTH_LOG_MS    = 5UL * 60UL * 1000UL;
 #define TOUCH_SCL 19
 #define TOUCH_RST 20
 #define TOUCH_INT 21
+#endif
 
 
 struct AccelData {
@@ -364,6 +386,7 @@ void drawMoon();
 void drawStock();
 void drawGithub();
 void triggerFaceTap();
+void flipMount();
 void readSensors();
 void readTouch();
 void updateFaceTimers();
@@ -516,6 +539,7 @@ class QMI8658Mini {
   }
 };
 
+#ifndef BOARD_S3_AMOLED_18_V2
 // ── AXS5106L inline touch reader ──────────────────────────
 // The AXS5106L is the capacitive touch controller on the
 // Waveshare ESP32-C6-Touch-LCD-1.47. ESP-IDF components exist,
@@ -560,6 +584,8 @@ void bsp_touch_init(TwoWire *wire, uint8_t rstPin, uint8_t intPin,
 // bsp_touch_read — no-op for polling mode; INT pin can be
 // checked externally if needed.
 void bsp_touch_read() {}
+
+void bsp_touch_set_rotation(uint8_t rotation) { _touchRot = rotation; }
 
 uint16_t clampTouchCoord(int32_t value, uint16_t maxValue) {
   if (value < 0) return 0;
@@ -635,6 +661,7 @@ bool bsp_touch_get_coordinates(uint16_t *outX, uint16_t *outY) {
   return true;
 }
 // ── End AXS5106L driver ────────────────────────────────────
+#endif  // !BOARD_S3_AMOLED_18_V2
 
 static const int SCREEN_W         = 320;
 static const int SCREEN_H         = 172;
@@ -693,8 +720,13 @@ static_assert(PAGE_FACE == 0 && PAGE_CLOCK == 1 && PAGE_DATE == 2 &&
 static_assert(SETTINGS_PAGE_COUNT == APP_COUNT,
               "settings.pages[] needs one entry per page");
 
+#ifdef BOARD_S3_AMOLED_18_V2
+ScaledAmoledOutput *amoled = new ScaledAmoledOutput(SCREEN_W, SCREEN_H);
+Arduino_GFX    *display  = amoled;
+#else
 Arduino_DataBus *bus     = new Arduino_HWSPI(LCD_DC, LCD_CS, LCD_SCK, LCD_MOSI);
 Arduino_GFX    *display  = new Arduino_ST7789(bus, LCD_RST, 0, false, 172, 320, 34, 0, 34, 0);
+#endif
 Arduino_Canvas *gfx      = new Arduino_Canvas(SCREEN_W, SCREEN_H, display);
 
 // ── Wi-Fi manager instance ────────────────────────────────
@@ -918,6 +950,10 @@ static inline bool timeReached(uint32_t now, uint32_t deadline) {
 // ── LCD init sequence for the AXS15231B panel ─────────────
 
 void lcdRegInit() {
+#ifdef BOARD_S3_AMOLED_18_V2
+  // The AMOLED is initialised by ScaledAmoledOutput::begin().
+}
+#else
   static const uint8_t ops[] = {
       BEGIN_WRITE,
       WRITE_COMMAND_8, 0x11,
@@ -977,6 +1013,7 @@ void lcdRegInit() {
       END_WRITE};
   bus->batchOperation(ops, sizeof(ops));
 }
+#endif
 
 // ── Compile-time clock seed ────────────────────────────────
 
@@ -1528,7 +1565,7 @@ bool fetchGithub() {
   http.setConnectTimeout(HTTP_CONNECT_TIMEOUT_MS);
   String url = String("https://api.github.com/users/") + settings.githubUser;
   if (!http.begin(client, url)) return false;
-  http.addHeader("User-Agent", "ESP32-C6-Touch-LCD");
+  http.addHeader("User-Agent", BOARD_NAME);
   if (http.GET() != HTTP_CODE_OK) { http.end(); return false; }
   JsonDocument doc;
   DeserializationError err = deserializeJson(doc, http.getString());
@@ -2766,6 +2803,28 @@ void triggerDoubleTap() {
   Serial.printf("Auto-advance: %s\n", autoPageEnabled ? "ON" : "OFF");
 }
 
+// Long-ish press: turn the screen 180° (left <-> right mount) and save it.
+void flipMount() {
+  settings.mount = settings.mount == MOUNT_RIGHT ? MOUNT_LEFT : MOUNT_RIGHT;
+  screenRotation = settings.mount == MOUNT_RIGHT ? 3 : 1;
+  tiltSign       = settings.mount == MOUNT_RIGHT ? -1.0f : 1.0f;
+  display->setRotation(screenRotation);
+  bsp_touch_set_rotation(screenRotation);
+  tapCount = 0;
+  lastTapMs = 0;
+  Serial.printf("Mount: %s (long press)\n", settings.mount == MOUNT_RIGHT ? "right" : "left");
+  if (configReplaced) return;   // a SET is about to restart the board with its own settings
+  settings.brightness = brightnessLevel;
+  JsonDocument file;
+  settingsToJson(settings, file.to<JsonObject>());
+  if (file.overflowed() || !writeJsonAtomic(CONFIG_PATH, file)) {
+    Serial.println("mount: could not save");
+    return;
+  }
+  settingsStored = true;
+  settingsAdded.count = 0;
+}
+
 void triggerFaceTap() {
   uint32_t now = millis();
   // Double-tap detection: two taps within 400 ms
@@ -2895,6 +2954,9 @@ void readTouch() {
       }
     } else if (pressMs >= 35 && pressMs <= 650 && !touchMoved && abs(dx) < 35 && abs(dy) < 35) {
       triggerFaceTap();
+    } else if (pressMs >= TOUCH_FLIP_MIN_MS && pressMs <= TOUCH_FLIP_MAX_MS &&
+               !touchMoved && abs(dx) < 35 && abs(dy) < 35) {
+      flipMount();
     }
     touchWasDown = false;
     touchMissFrames = 0;
@@ -2908,7 +2970,11 @@ void readTouch() {
 // The only place that writes the backlight, so backlightOut stays true.
 void writeBacklight(uint8_t level) {
   if (level == backlightOut) return;
+#ifdef BOARD_S3_AMOLED_18_V2
+  amoled->setBrightness(level);
+#else
   ledcWrite(LCD_BL, level);
+#endif
   backlightOut = level;
 }
 
@@ -3157,7 +3223,7 @@ void setup() {
   Serial.setTxTimeoutMs(0);
   const uint32_t staleRx = drainStaleUsbRx();
   delay(150);
-  Serial.println("ESP32-C6 Monitor-Buddy " FW_VERSION " starting");
+  Serial.println(BOARD_NAME " Monitor-Buddy " FW_VERSION " starting");
   if (staleRx) Serial.printf("USB: dropped %u bytes sent before the serial port was ready\n", (unsigned)staleRx);
   netMutex = xSemaphoreCreateMutex();
   if (!netMutex) Serial.println("ERROR: no memory for netMutex - network pages disabled");
@@ -3176,13 +3242,18 @@ void setup() {
   if (!gfx->begin(40000000)) Serial.println("Display init failed — check wiring");
   lcdRegInit();
   display->setRotation(screenRotation);
+#ifndef BOARD_S3_AMOLED_18_V2
   ledcAttach(LCD_BL, 5000, 8);
+#endif
   writeBacklight(brightnessLevel);
   gfx->fillScreen(BG);
   gfx->flush();
 
   Wire.begin(TOUCH_SDA, TOUCH_SCL);
   Wire.setClock(100000);
+#ifdef BOARD_S3_AMOLED_18_V2
+  _touchMap = amoled;
+#endif
   bsp_touch_init(&Wire, TOUCH_RST, TOUCH_INT, screenRotation, gfx->width(), gfx->height());
   touchReady = true;
   Serial.println("Touch controller initialised");
