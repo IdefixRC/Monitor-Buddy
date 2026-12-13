@@ -330,7 +330,9 @@ test("the Advanced settings texts are the owner's wording", () => {
 // Enter in a field submits a form implicitly, through its submit button. So
 // the app has none: every button is type "button", and the form's submit
 // event saves nothing. A new field or button can't bring the bug back.
-const appSource = readFileSync(new URL("../web/js/app.js", import.meta.url), "utf8");
+// LF as in the repository: a Windows checkout with core.autocrlf has CRLF,
+// which the multi-line source checks in this file would not match.
+const appSource = readFileSync(new URL("../web/js/app.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("no submit button anywhere in the app", () => {
   assert.doesNotMatch(appSource, /type:\s*["']submit["']/);
