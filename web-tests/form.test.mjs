@@ -113,6 +113,11 @@ test("every setting has a help text", () => {
   }
 });
 
+test("GitHub token is redacted from details logs", () => {
+  assert.equal(redactLog('{"github_token":"github_pat_secret","stock_key":"key"}'),
+    '{"github_token":"<redacted>","stock_key":"<redacted>"}');
+});
+
 test("helpFor throws for an unknown key", () => {
   assert.throws(() => helpFor("no_such_setting"), /no_such_setting/);
 });
@@ -779,7 +784,7 @@ test("a flash to a 1.3 target re-derives the slots and keeps pending checks", ()
   f.coinSlots[1] = { pair: "SOL-EUR", source: "finnhub", on: true, verify: true }; // waiting for its list
   f.coinSlots[2] = { pair: "ETH-EUR", source: "coinbase", on: false };
   applyCoinSlots(f);
-  const fresh = applyAfterFlash(f, BOARD_13(), supportedPaths(DEFAULTS));
+  const fresh = applyAfterFlash(f, BOARD_13(), new Set(PATHS_BY_CFG[2]));
   assert.deepEqual(fresh, []);
   assert.deepEqual(f.stockSlots.map((s) => s.symbol), ["AVGO", "", "", "", ""]);
   assert.equal(f.config.ticker, "AVGO");

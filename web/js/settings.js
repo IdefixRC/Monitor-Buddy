@@ -24,6 +24,11 @@ export const SCHEMA = Object.freeze([
   { name: "theme", kind: "int", min: 0, max: 4, error: "must be a whole number 0-4" },
   { name: "brightness", kind: "int", min: 8, max: 255, error: "a number from 8 to 255" },
   { name: "github_user", kind: "text", min: 0, max: 39, chars: ALNUM + "-", error: "0-39 characters: letters, digits and -" },
+  { name: "github_token", kind: "text", min: 0, max: 254, chars: ALNUM + "_-", error: "0-254 characters: letters, digits, _ and -" },
+  { name: "github_repos", kind: "list", min: 0, max: 5, error: "0-5 repositories",
+    check: (repos) => new Set(repos.map((r) => r.toLowerCase())).size === repos.length,
+    checkError: "repositories must be distinct",
+    item: { kind: "text", min: 3, max: 140, chars: ALNUM + "-_./", check: (s) => /^[^/]+\/[^/]+$/.test(s) && !s.split("/").some((p) => p === "." || p === ".."), error: "3-140 characters: owner/repository" } },
   { name: "tz_name", kind: "text", min: 1, max: 64, chars: ALNUM + "/_+-", error: "1-64 characters: letters, digits and / _ + -" },
   { name: "tz_rule", kind: "text", min: 1, max: 64, chars: ALNUM + "<>+-:,./", error: "1-64 characters of a POSIX TZ rule" },
   { name: "ticker", kind: "text", min: 1, max: 10, chars: UPPER + DIGITS + ".-", error: "1-10 characters: A-Z, 0-9, . and -" },
@@ -127,7 +132,7 @@ function listErrors(f, v, errors) {
     }
   });
   const entryErrors = Object.keys(errors).some((k) => k.startsWith(`${f.name}[`));
-  if (!entryErrors && f.check && !f.check(v)) errors[f.name] = f.error;
+  if (!entryErrors && f.check && !f.check(v)) errors[f.name] = f.checkError || f.error;
 }
 
 // The firmware's settingsMerge for a (partial) config against `schema`:
@@ -281,16 +286,18 @@ export const BASELINE_PATHS = Object.freeze(["mount", "theme", "github_user", "t
   "pages.weather", "pages.moon", "pages.stock", "pages.github"]);
 
 // What each settings format (releases.json "cfg_v", CONFIG_VERSION) knows.
-// An entry is frozen once a final release with that cfg_v exists; entry 2 is
-// frozen (1.3.0); entry 3 may grow until 1.4.0 is released.
+// An entry is frozen once a final release with that cfg_v exists: entries 2
+// (1.3.0) and 3 (1.4.0) are; entry 4 may grow until its release.
 const PATHS_CFG_2 = Object.freeze([...BASELINE_PATHS, "stocks", "stocks.symbol", "stocks.on",
   "coins", "coins.pair", "coins.source", "coins.on", "pages.coin",
   "clock_format", "night.enabled", "night.start", "night.end", "night.brightness",
   "brightness"]);
+const PATHS_CFG_3 = Object.freeze([...PATHS_CFG_2, "pages.xmas"]);
 export const PATHS_BY_CFG = Object.freeze({
   1: BASELINE_PATHS,
   2: PATHS_CFG_2,
-  3: Object.freeze([...PATHS_CFG_2, "pages.xmas"]),
+  3: PATHS_CFG_3,
+  4: Object.freeze([...PATHS_CFG_3, "github_token", "github_repos"]),
 });
 const KNOWN_CFG = Object.keys(PATHS_BY_CFG).map(Number).sort((a, b) => a - b);
 

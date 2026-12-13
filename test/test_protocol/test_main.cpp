@@ -7,7 +7,7 @@
 void setUp() {}
 void tearDown() {}
 
-static LineReader reader;   // 2 KB: keep it off the stack
+static LineReader reader;   // keep the buffer off the stack
 
 // Feeds a whole string; returns the last result that wasn't NOTHING.
 static LineReader::Result feedAll(const std::string &s) {
@@ -31,14 +31,14 @@ static void test_reader_ignores_carriage_return_and_empty_lines() {
 }
 
 static void test_reader_flags_overlong_protocol_line_and_recovers() {
-  std::string longLine = "@MB SET " + std::string(2100, 'x') + "\n";
+  std::string longLine = "@MB SET " + std::string(LineReader::CAPACITY + 1, 'x') + "\n";
   TEST_ASSERT_EQUAL(LineReader::TOO_LONG, feedAll(longLine));
   TEST_ASSERT_EQUAL(LineReader::LINE, feedAll("@MB INFO\n"));
   TEST_ASSERT_EQUAL_STRING("@MB INFO", reader.line());
 }
 
 static void test_reader_drops_overlong_other_line_silently() {
-  std::string longLine = std::string(2100, 'x') + "\n";
+  std::string longLine = std::string(LineReader::CAPACITY + 1, 'x') + "\n";
   TEST_ASSERT_EQUAL(LineReader::NOTHING, feedAll(longLine));
 }
 
@@ -116,12 +116,12 @@ static void test_command_word_edge_cases() {
 }
 
 static void test_command_word_of_a_too_long_line() {
-  std::string longLine = "@MB SET " + std::string(2100, 'x') + "\n";
+  std::string longLine = "@MB SET " + std::string(LineReader::CAPACITY + 1, 'x') + "\n";
   TEST_ASSERT_EQUAL(LineReader::TOO_LONG, feedAll(longLine));
   char w[17];
   mbCommandWord(reader.line(), w, sizeof(w));
   TEST_ASSERT_EQUAL_STRING("SET", w);
-  std::string longWord = "@MB " + std::string(2100, 'y') + "\n";
+  std::string longWord = "@MB " + std::string(LineReader::CAPACITY + 1, 'y') + "\n";
   TEST_ASSERT_EQUAL(LineReader::TOO_LONG, feedAll(longWord));
   mbCommandWord(reader.line(), w, sizeof(w));
   TEST_ASSERT_EQUAL_STRING("yyyyyyyyyyyyyyyy", w);

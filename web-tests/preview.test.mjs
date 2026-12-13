@@ -1,7 +1,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { THEMES, themeColors, pageList, textWidth, moonPhase, moonLabel, PageCycle, HOLD_MS, CYCLE_MS, formatCount, followerTextSize, subDotY, formatCoinPrice, currencyOf, clickStep, coinPriceSize, usableCoins, drawCoin, drawStock, textPath, SHOWN_ORDER, GLYPHS, drawClock } from "../web/js/preview.js";
+import { THEMES, themeColors, pageList, textWidth, moonPhase, moonLabel, PageCycle, HOLD_MS, CYCLE_MS, formatCount, followerTextSize, subDotY, formatCoinPrice, currencyOf, clickStep, coinPriceSize, usableCoins, drawCoin, drawStock, drawGithubSummary, GITHUB_PREVIEW_STEPS, textPath, SHOWN_ORDER, GLYPHS, drawClock } from "../web/js/preview.js";
 import { previewPageFor, previewConfig, newFormState, DEFAULTS } from "../web/js/form.js";
 import { BASELINE_PATHS, PATHS_BY_CFG } from "../web/js/settings.js";
 
@@ -46,6 +46,80 @@ test("pixel text advances 6 px per character times the size", () => {
   // "-" is one 5-pixel run on row 3.
   assert.equal(textPath("-", 10, 20, 2), "M10 26h10v2h-10z");
   assert.equal(textPath("—", 10, 20, 2), textPath("-", 10, 20, 2));
+});
+
+test("GitHub summaries use themed, readable counts and preserve the update warning", () => {
+  const c = THEMES[2];
+  const counts = { success: 12, failure: 99999, queued: 100000, running: 0, pulls: 99999 };
+  const actions = drawGithubSummary(c, 1, counts, true);
+  assert.ok(actions.includes(`fill="${c.ghLogo}"`));
+  assert.ok(actions.includes(`fill="${c.priceUp}" d="${textPath("12", 150, 35, 4)}"`));
+  assert.ok(actions.includes(`fill="${c.priceDown}" d="${textPath("99999", 230, 35, 2)}"`));
+  assert.ok(actions.includes(`fill="${c.ghNum}" d="${textPath("100k", 150, 94, 3)}"`));
+  assert.ok(actions.includes(textPath("RUN", 230, 128, 1)));
+  assert.ok(actions.includes(textPath("UPDATE FAILED", 121, 145, 1)));
+  const pulls = drawGithubSummary(c, 2, counts);
+  const logo = actions.match(/^<path [^>]+>/)?.[0];
+  assert.ok(logo, "Actions screen has the GitHub logo");
+  assert.match(logo, /transform="translate\(14 30\) scale\(2\)"/);
+  assert.ok(pulls.startsWith(logo), "Pull requests uses the same logo and position");
+  assert.ok(pulls.includes(`fill="${c.ghNum}" d="${textPath("99999", 150, 22, 5)}"`));
+  assert.ok(pulls.includes(textPath("OPEN", 150, 78, 2)));
+  assert.ok(pulls.includes(textPath("PULL REQUESTS", 150, 110, 1)));
+  assert.ok(!pulls.includes(textPath("UPDATE FAILED", 121, 145, 1)));
+});
+
+test("firmware uses the same GitHub bitmap on profile and summary screens", () => {
+  const github = main.slice(main.indexOf("void drawGithub() {"), main.indexOf("// ── Captive-portal screen"));
+  const logos = github.match(/drawBitmapScaled\(14, \(SCREEN_H - (?:GH_H \* scale|lh)\) \/ 2, bmp_github, GH_W, GH_H, scale, COL_GHLOGO\)/g);
+  assert.equal(logos?.length, 2);
+  assert.match(github, /gfx->print\(more \? "ACTIONS - LAST 24H 2\/2" : "ACTIONS - LAST 24H 1\/2"\)/);
+  assert.match(github, /gfx->print\("PULL REQUESTS"\)/);
+  assert.match(github, /len <= 3 \? 4 : len <= 4 \? 3 : 2/);
+});
+
+test("the second Actions page shows cancelled, timed out and startup failures like the firmware", () => {
+  const c = THEMES[2];
+  const counts = { success: 1, failure: 2, queued: 3, running: 4, cancelled: 5, timedOut: 1234, startupFailure: 7, pulls: 0 };
+  const first = drawGithubSummary(c, 1, counts);
+  const second = drawGithubSummary(c, 1, counts, false, 1);
+  assert.ok(first.includes(textPath("ACTIONS - LAST 24H 1/2", 150, 14, 1)));
+  assert.ok(second.includes(textPath("ACTIONS - LAST 24H 2/2", 150, 14, 1)));
+  assert.ok(second.includes(`fill="${c.value}" d="${textPath("5", 150, 35, 4)}"`));
+  assert.ok(second.includes(`fill="${c.priceDown}" d="${textPath("1234", 230, 35, 3)}"`));
+  assert.ok(second.includes(`fill="${c.priceDown}" d="${textPath("7", 150, 94, 4)}"`));
+  for (const [label, x, y] of [["CANCELLED", 150, 69], ["TIMED OUT", 230, 69], ["START FAIL", 150, 128]]) {
+    assert.ok(second.includes(textPath(label, x, y, 1)), label);
+    assert.ok(x + textWidth(label, 1) <= (x === 150 ? 230 : 306), `${label} fits its column`);
+  }
+  assert.ok(!second.includes(textPath("PASS", 150, 69, 1)), "first-page labels are gone");
+  assert.ok(!second.includes(textPath("2", 230, 35, 4)), "first-page counts are gone");
+
+  const github = main.slice(main.indexOf("void drawGithub() {"), main.indexOf("// ── Captive-portal screen"));
+  assert.match(github, /moreLabels\[\] = \{"CANCELLED", "TIMED OUT", "START FAIL"\}/);
+  assert.match(github, /moreValues\[\] = \{s\.cancelled, s\.timedOut, s\.startupFailure\}/);
+  assert.match(github, /moreColors\[\] = \{COL_VALUE, COL_PRICE_DOWN, COL_PRICE_DOWN\}/);
+});
+
+test("firmware flips the Actions pages with a vertical swipe and resets them on a tap", () => {
+  assert.match(main, /!touchDark && githubActionsShown\(\)\) \{\s*(?:\/\/[^\n]*\n\s*)*githubActionsPage = dy > 0 \? 1 : 0;/);
+  assert.match(main, /githubSub = \(githubSub \+ 1\) % 3;\s*githubActionsPage = 0;/);
+});
+
+test("the preview's GitHub clicks walk profile, both Actions pages, then pull requests", () => {
+  assert.deepEqual(GITHUB_PREVIEW_STEPS, [
+    { index: 0, page: 0 }, { index: 1, page: 0 }, { index: 1, page: 1 }, { index: 2, page: 0 },
+  ]);
+});
+
+test("GitHub Actions counts fit their columns across font-size boundaries", () => {
+  const c = THEMES[2];
+  for (const [value, formatted, size] of [[0, "0", 4], [999, "999", 4], [1000, "1000", 3],
+    [9999, "9999", 3], [99999, "99999", 2], [100000, "100k", 3]]) {
+    const actions = drawGithubSummary(c, 1, { success: value, failure: value, queued: 0, running: 0 });
+    assert.ok(actions.includes(textPath(formatted, 230, 35, size)), formatted);
+    assert.ok(textWidth(formatted, size) <= 80, formatted);
+  }
 });
 
 test("moon phase uses drawMoon's epoch and synodic month", () => {

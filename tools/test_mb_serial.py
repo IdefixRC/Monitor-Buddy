@@ -28,6 +28,9 @@ class ParseSetArgs(unittest.TestCase):
         for key in ("clock_format", "night", "brightness"):
             self.assertNotIn(key, mb_serial.expected_keys(1))
             self.assertIn(key, mb_serial.expected_keys(2))
+        for key in ("github_token", "github_repos"):
+            self.assertNotIn(key, mb_serial.expected_keys(3))
+            self.assertIn(key, mb_serial.expected_keys(4))
 
     def test_set_clock_format_and_night_fields(self):
         self.assertEqual(mb_serial.parse_set_args(["clock_format=12h"]), {"config": {"clock_format": "12h"}})

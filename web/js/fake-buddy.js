@@ -38,7 +38,7 @@ export function fakeDevice(params) {
   const board = {
     answers: answers && !params.has("stalled"),
     fw: answers ? params.get("fw") || "1.2.0-rc1" : null,
-    cfg_v: params.get("keys") === "1.2.0" ? 1 : params.get("keys") === "1.3.1" ? 2 : 3,
+    cfg_v: params.get("keys") === "1.2.0" ? 1 : params.get("keys") === "1.3.1" ? 2 : params.get("keys") === "1.4.0" ? 3 : 4,
     config: mergeConfig(DEFAULTS, { github_user: "octocat", tz_name: "Europe/Berlin", tz_rule: "CET-1CEST,M3.5.0,M10.5.0/3", lat: "48.1374", lon: "11.5755", stocks: [{ symbol: "AAPL", on: true }, { symbol: "MSFT", on: false }], coins: [{ pair: "BTC-USD", source: "coinbase", on: true }, { pair: "SOL-EUR", source: "finnhub", on: false }], pages: { coin: true, xmas: false } }),
     stored: true,
     added: [],
@@ -50,7 +50,7 @@ export function fakeDevice(params) {
   // The paths the firmware on the fake board knows (spec §5.3, C3, C6b).
   const everything = () => new Set(pathsForCfg(3));
   const missing = (params.get("missing") || "").split(",").filter(Boolean);
-  let knows = params.get("keys") === "1.2.0" ? new Set(BASELINE_PATHS) : params.get("keys") === "1.3.1" ? new Set(pathsForCfg(2)) : everything();
+  let knows = params.get("keys") === "1.2.0" ? new Set(BASELINE_PATHS) : params.get("keys") === "1.3.1" ? new Set(pathsForCfg(2)) : params.get("keys") === "1.4.0" ? new Set(pathsForCfg(3)) : everything();
   for (const p of missing) knows.delete(p);
   const failOnce = new Set(params.get("flashfail") ? [params.get("flashfail")] : []);
   const loseOnce = new Set(params.get("lost") ? [params.get("lost")] : []);
