@@ -182,13 +182,15 @@ export function drawXmas(c, date, ms) {
 }
 
 // drawPageDots.
-function dots(count, index) {
+export function dots(count, index, face = false) {
   const start = SCREEN_W / 2 - ((count - 1) * 16) / 2;
   let s = "";
   for (let i = 0; i < count; i++) {
+    const x = face ? SCREEN_W - 8 : start + i * 16;
+    const y = face ? subDotY(i, count, SCREEN_H) : SCREEN_H - 12;
     s += i === index
-      ? `<circle cx="${start + i * 16}" cy="${SCREEN_H - 12}" r="3" fill="${FG}"/>`
-      : `<circle cx="${start + i * 16}" cy="${SCREEN_H - 12}" r="2" fill="none" stroke="${DOT_OFF}" stroke-width="1.25"/>`;
+      ? `<circle cx="${x}" cy="${y}" r="3" fill="${FG}"/>`
+      : `<circle cx="${x}" cy="${y}" r="2" fill="none" stroke="${DOT_OFF}" stroke-width="1.25"/>`;
   }
   return s;
 }
@@ -724,7 +726,7 @@ export function createPreview(container) {
         : key === "xmas" ? drawXmas(c, now, performance.now())
         : drawGithub(c, live);
     }
-    dotLayer.innerHTML = dots(cycle.pages.length, cycle.index);
+    dotLayer.innerHTML = dots(cycle.pages.length, cycle.index, key === "face");
     const entries = key === "stock" ? stocks : key === "coin" ? coins : [];
     if (entries.length >= 2) {
       const shown = sub[key] % entries.length;
